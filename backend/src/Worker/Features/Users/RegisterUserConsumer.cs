@@ -8,7 +8,9 @@ using UserEntity = Kaban.Worker.Infrastructure.Database.Domain.Users;
 
 namespace Kaban.Worker.Features.Users;
 
-public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<RegisterUserRequest>
+public sealed class RegisterUserConsumer(
+    KabanDatabaseContext db,
+    ILogger<RegisterUserConsumer> logger) : IConsumer<RegisterUserRequest>
 {
     public async Task Consume(ConsumeContext<RegisterUserRequest> context)
     {
@@ -21,6 +23,7 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
             string.IsNullOrWhiteSpace(request.PasswordHash) || request.PasswordHash.Length > 255)
         {
             await context.RespondAsync(new UserFailure("invalid_request"));
+            logger.LogWarning("User registration rejected: request data is invalid");
             return;
         }
 
@@ -35,6 +38,7 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
             if (await db.Set<UserEntity>().AnyAsync(x => x.Email == request.Email, ct))
             {
                 await context.RespondAsync(new UserFailure("email_conflict"));
+                logger.LogInformation("User registration rejected: email is already registered");
                 return;
             }
 
@@ -44,5 +48,6 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
         }
 
         await context.RespondAsync(new RegisterUserSuccess(user.Id));
+        logger.LogInformation("Registered user {UserId}", user.Id);
     }
 }

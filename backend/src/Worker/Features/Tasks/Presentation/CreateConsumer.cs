@@ -15,14 +15,24 @@ public class TaskCreateConsumer(
         var ct = context.CancellationToken;
         var message = context.Message;
 
-        logger.LogInformation("Creating task '{Name}' in column {ColumnId}", message.Name, message.ColumnId);
-
         var result = await taskService.Create(message, ct);
-
         await result.Match(
-            success => context.RespondAsync(success),
-            colNotFound => context.RespondAsync(colNotFound),
-            userNotFound => context.RespondAsync(userNotFound)
+            async success =>
+            {
+                logger.LogInformation("Created task {TaskId} in column {ColumnId}", success.Id, success.ColumnId);
+                await context.RespondAsync(success);
+            },
+            async columnNotFound =>
+            {
+                logger.LogWarning("Cannot create task: column {ColumnId} was not found on board {BoardId}",
+                    columnNotFound.ColumnId, columnNotFound.BoardId);
+                await context.RespondAsync(columnNotFound);
+            },
+            async userNotFound =>
+            {
+                logger.LogWarning("Cannot create task: user {UserId} was not found", userNotFound.UserId);
+                await context.RespondAsync(userNotFound);
+            }
         );
     }
 }

@@ -14,12 +14,28 @@ public class TasksUpdateConsumer(
         var message = context.Message;
 
         var updateTaskResult = await taskService.Update(message, ct);
-
         await updateTaskResult.Match(
-            success => context.RespondAsync(success),
-            taskNotFound => context.RespondAsync(taskNotFound),
-            taskColumnNotFound => context.RespondAsync(taskColumnNotFound),
-            taskNotInColumn => context.RespondAsync(taskNotInColumn)
+            async success =>
+            {
+                logger.LogInformation("Updated task {TaskId}", success.Id);
+                await context.RespondAsync(success);
+            },
+            async taskNotFound =>
+            {
+                logger.LogInformation("Cannot update task {TaskId}: task was not found", taskNotFound.TaskId);
+                await context.RespondAsync(taskNotFound);
+            },
+            async columnNotFound =>
+            {
+                logger.LogInformation("Cannot update task: column {ColumnId} was not found on board {BoardId}",
+                    columnNotFound.ColumnId, columnNotFound.BoardId);
+                await context.RespondAsync(columnNotFound);
+            },
+            async userNotFound =>
+            {
+                logger.LogInformation("Cannot update task: user {UserId} was not found", userNotFound.UserId);
+                await context.RespondAsync(userNotFound);
+            }
         );
     }
 }

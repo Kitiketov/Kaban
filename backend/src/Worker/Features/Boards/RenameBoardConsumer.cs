@@ -16,12 +16,15 @@ public sealed class RenameBoardConsumer(KabanDatabaseContext db, ILogger<RenameB
         var board = await db.Boards.FirstOrDefaultAsync(x => x.Id == request.BoardId, ct);
 
         if (board is null)
+        {
+            logger.LogWarning("Board {BoardId} was not found while renaming it", request.BoardId);
             throw new InvalidOperationException("Board not found.");
+        }
 
         board.Name = request.Name;
         await db.SaveChangesAsync(ct);
         await context.RespondAsync(new RenameBoardSuccess(board.Id, board.ProjectId, board.Name));
 
-        logger.LogInformation("Renamed board {BoardId} for project {ProjectId}", board.Id, board.ProjectId);
+        logger.LogInformation("Renamed board {BoardId} in project {ProjectId}", board.Id, board.ProjectId);
     }
 }

@@ -17,7 +17,7 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
         if (column is null)
         {
             await context.RespondAsync(new DeleteBoardColumnSuccess(false));
-            logger.LogInformation("Delete column result for {ColumnId}: {Deleted}", request.ColumnId, false);
+            logger.LogInformation("Board column {ColumnId} was not found; nothing to delete", request.ColumnId);
             return;
         }
 
@@ -25,6 +25,6 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
         await db.SaveChangesAsync(ct);
         await context.RespondAsync(new DeleteBoardColumnSuccess(true));
 
-        logger.LogInformation("Delete column result for {ColumnId}: {Deleted}", request.ColumnId, true);
+        logger.LogInformation("Deleted board column {ColumnId}", request.ColumnId);
     }
 }

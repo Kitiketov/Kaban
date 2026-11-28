@@ -12,13 +12,19 @@ public class TaskDeleteConsumer(
     {
         var ct = context.CancellationToken;
         var message = context.Message;
-        logger.LogInformation("Deleting task '{TaskId}'", message.TaskId);
 
         var deleteTaskResult = await taskService.Delete(message, ct);
-
         await deleteTaskResult.Match(
-            success => context.RespondAsync(success),
-            taskNotFound => context.RespondAsync(taskNotFound)
+            async success =>
+            {
+                logger.LogInformation("Deleted task {TaskId}", success.TaskId);
+                await context.RespondAsync(success);
+            },
+            async taskNotFound =>
+            {
+                logger.LogInformation("Cannot delete task {TaskId}: task was not found", taskNotFound.TaskId);
+                await context.RespondAsync(taskNotFound);
+            }
         );
     }
 }
