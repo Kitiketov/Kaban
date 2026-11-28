@@ -1,5 +1,5 @@
 using Contracts.Features.Boards.Get;
-using Kaban.Worker.Features.Tasks.Application;
+using Kaban.Worker.Features.Tasks;
 using Kaban.Worker.Infrastructure.Database;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +35,7 @@ public sealed class GetBoardConsumer(
                 column.Id,
                 column.ColumnName,
                 column.BoardOrder,
-                column.Tasks.Select(task => TaskService.ToTaskSuccess(task)).ToList()))
+                [.. column.Tasks.Select(task => task.ToTaskSuccess())]))
             .ToList();
 
         await context.RespondAsync(new GetBoardSuccess(board.Id, board.ProjectId, board.Name, details));

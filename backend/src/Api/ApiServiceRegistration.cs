@@ -94,7 +94,6 @@ public static class ApiServiceRegistration
     public static void AddApiExceptionHandling(this IServiceCollection services)
     {
         services.AddProblemDetails();
-        services.AddExceptionHandler<MessagingExceptionHandler>();
         services.AddCustomExceptionHandlers();
     }
 
@@ -108,13 +107,13 @@ public static class ApiServiceRegistration
         services.AddRateLimiter(options => { options.RejectionStatusCode = StatusCodes.Status429TooManyRequests; });
     }
 
-    public static void AddApiMessaging(this IServiceCollection services)
+    public static void AddApiMessaging(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddMassTransit(x =>
         {
-            x.UsingRabbitMq((context, cfg) =>
+            x.UsingRabbitMq((_, cfg) =>
             {
-                var rabbitConfig = context.GetRequiredService<IConfiguration>().GetSection("RabbitMq");
+                var rabbitConfig = configuration.GetSection("RabbitMq");
 
                 cfg.Host(rabbitConfig["Host"] ?? "localhost", host =>
                 {

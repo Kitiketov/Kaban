@@ -4,7 +4,7 @@ using Contracts.Features.Users.Register;
 using Kaban.Worker.Infrastructure.Database;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
-using UserEntity = Kaban.Worker.Infrastructure.Database.Domain.Users;
+using UserEntity = Kaban.Worker.Features.Users.Domain.Users;
 
 namespace Kaban.Worker.Features.Users;
 
@@ -28,26 +28,35 @@ public sealed class RegisterUserConsumer(
         }
 
         var ct = context.CancellationToken;
-        var user = new UserEntity
-            { Email = request.Email, Name = request.Name.Trim(), HashedPassword = request.PasswordHash };
+        var emailExists = false;
+        RegisterUserSuccess? result = null;
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
             // Serialize registrations for the same normalized email across Worker instances.
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended({request.Email}, 1))", ct);
-            if (await db.Set<UserEntity>().AnyAsync(x => x.Email == request.Email, ct))
+            await db.Database.AcquireResourceLockAsync(LockResource.UserEmail, request.Email, ct: ct);
+            emailExists = await db.Set<UserEntity>().AnyAsync(x => x.Email == request.Email, ct);
+            if (!emailExists)
             {
-                await context.RespondAsync(new UserFailure("email_conflict"));
-                logger.LogInformation("User registration rejected: email is already registered");
-                return;
+                var user = new UserEntity
+                { Email = request.Email, Name = request.Name.Trim(), HashedPassword = request.PasswordHash };
+                db.Add(user);
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+                result = new RegisterUserSuccess(user.Id);
             }
-
-            db.Add(user);
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
         }
 
-        await context.RespondAsync(new RegisterUserSuccess(user.Id));
-        logger.LogInformation("Registered user {UserId}", user.Id);
+        if (emailExists)
+        {
+            logger.LogInformation("User registration rejected: email is already registered");
+            await context.RespondAsync(new UserFailure("email_conflict"));
+            return;
+        }
+        
+        var success = result
+                      ?? throw new InvalidOperationException("User registration result was not created.");
+
+        await context.RespondAsync(success);
+        logger.LogInformation("Registered user {UserId}", success.UserId);
     }
 }

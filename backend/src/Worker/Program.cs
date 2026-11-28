@@ -5,7 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHealthChecks();
 builder.AddWorkerLogging();
 builder.AddWorkerTelemetry();
-builder.Services.AddWorkerApplication();
+builder.Services.AddWorkerFeatureServices();
 builder.Services.AddWorkerDatabase(builder.Configuration);
 builder.Services.AddWorkerMessaging();
 

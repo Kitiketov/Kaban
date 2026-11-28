@@ -1,5 +1,7 @@
 using Kaban.Worker.Common.Observability;
-using Kaban.Worker.Features.Tasks.Application;
+using Kaban.Worker.Features.Boards;
+using Kaban.Worker.Features.Tasks;
+using Kaban.Worker.Features.Teams;
 using Kaban.Worker.Infrastructure.Database;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -70,9 +72,11 @@ public static class WorkerServiceRegistration
                 .AddOtlpExporter());
     }
 
-    public static void AddWorkerApplication(this IServiceCollection services)
+    public static void AddWorkerFeatureServices(this IServiceCollection services)
     {
-        services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<TeamAccess>();
+        services.AddScoped<BoardAccess>();
+        services.AddScoped<TaskRankService>();
     }
 
     public static void AddWorkerDatabase(this IServiceCollection services, IConfiguration configuration)

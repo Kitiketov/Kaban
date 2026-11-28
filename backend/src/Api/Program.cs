@@ -11,7 +11,7 @@ builder.Services.AddApiAuthentication(builder.Configuration);
 builder.Services.AddApiRateLimiter();
 builder.Services.AddHealthChecks();
 builder.Services.AddApplication();
-builder.Services.AddApiMessaging();
+builder.Services.AddApiMessaging(builder.Configuration);
 
 var app = builder.Build();
 
