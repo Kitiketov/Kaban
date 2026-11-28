@@ -38,7 +38,11 @@ public sealed class RegisterUserConsumer(
             if (!emailExists)
             {
                 var user = new UserEntity
-                { Email = request.Email, Name = request.Name.Trim(), HashedPassword = request.PasswordHash };
+                {
+                    Email = request.Email,
+                    Name = request.Name.Trim(),
+                    HashedPassword = request.PasswordHash
+                };
                 db.Add(user);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -52,7 +56,7 @@ public sealed class RegisterUserConsumer(
             await context.RespondAsync(new UserFailure("email_conflict"));
             return;
         }
-        
+
         var success = result
                       ?? throw new InvalidOperationException("User registration result was not created.");
 
