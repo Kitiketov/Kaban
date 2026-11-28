@@ -1,14 +1,4 @@
 services:
-  seq:
-    image: datalust/seq:2026.1
-    environment:
-      ACCEPT_EULA: Y
-      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
-    volumes:
-      - kaban_seq:/data
-    ports:
-      - "127.0.0.1:5341:80"
-
   postgres:
     image: postgres:16-alpine
     environment:
@@ -49,7 +39,7 @@ services:
       timeout: 2s
       retries: 5
       start_period: 5s
-      
+
   api:
     build:
       context: .
@@ -62,8 +52,7 @@ services:
       RabbitMq__Username: kaban
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-local_dev_password}
       OTEL_SERVICE_NAME: kaban-api
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://seq:5341/ingest/otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4318}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     depends_on:
       postgres:
@@ -84,8 +73,7 @@ services:
       RabbitMq__Username: kaban
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-local_dev_password}
       OTEL_SERVICE_NAME: kaban-worker
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://seq:5341/ingest/otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4318}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     depends_on:
       postgres:
@@ -107,8 +95,7 @@ services:
       RabbitMq__Username: kaban
       RabbitMq__Password: ${RABBITMQ_PASSWORD:-local_dev_password}
       OTEL_SERVICE_NAME: kaban-realtime
-      OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=development
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://seq:5341/ingest/otlp
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://host.docker.internal:4318}
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
     depends_on:
       rabbitmq:
@@ -119,4 +106,3 @@ services:
 volumes:
   kaban_pg:
   kaban_rabbit:
-  kaban_seq:

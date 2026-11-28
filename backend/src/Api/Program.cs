@@ -1,31 +1,44 @@
 using Kaban.Api.Common;
 using Kaban.Api.Common.Exceptions;
+using Kaban.Api.Common.Observability;
 using Kaban.Api.Features.Auth.Infrastructure;
 using MassTransit;
 using Microsoft.OpenApi;
-using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using Serilog;
+using Serilog.Enrichers.Span;
+using Serilog.Events;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
+var serviceName = Environment.GetEnvironmentVariable("OTEL_SERVICE_NAME") ?? builder.Environment.ApplicationName;
+var otlpEndpoint = Environment.GetEnvironmentVariable("OTEL_EXPORTER_OTLP_ENDPOINT") ?? "http://localhost:4318";
 
 builder.Logging.ClearProviders();
+builder.Logging.SetMinimumLevel(LogLevel.Information);
+builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
+    .MinimumLevel.Information()
+    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
+    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
+    .Enrich.FromLogContext()
+    .Enrich.WithSpan()
+    .Enrich.With(new ActivityCorrelationIdEnricher())
+    .WriteTo.Console(new RenderedCompactJsonFormatter())
+    .WriteTo.OpenTelemetry(options =>
+    {
+        options.Endpoint = otlpEndpoint;
+        options.Protocol = Serilog.Sinks.OpenTelemetry.OtlpProtocol.HttpProtobuf;
+        options.ResourceAttributes = new Dictionary<string, object> { ["service.name"] = serviceName };
+    }));
 builder.Logging.Configure(options =>
     options.ActivityTrackingOptions = ActivityTrackingOptions.TraceId
                                       | ActivityTrackingOptions.SpanId
                                       | ActivityTrackingOptions.ParentId);
-builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
-builder.Logging.AddOpenTelemetry(options =>
-{
-    options.IncludeScopes = true;
-    options.IncludeFormattedMessage = true;
-    options.ParseStateValues = true;
-    options.AddOtlpExporter();
-});
-
 builder.Services.AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService(builder.Environment.ApplicationName))
+    .ConfigureResource(resource => resource
+        .AddService(serviceName))
     .WithTracing(tracing => tracing
         .AddAspNetCoreInstrumentation()
         .AddHttpClientInstrumentation()
@@ -60,10 +73,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<MessagingExceptionHandler>();
 builder.Services.AddCustomExceptionHandlers();
 builder.Services.AddKabanAuth(builder.Configuration);
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-});
+builder.Services.AddRateLimiter(options => { options.RejectionStatusCode = StatusCodes.Status429TooManyRequests; });
 builder.Services.AddHealthChecks();
 
 builder.Services.AddApplication(); // MediatR + FluentValidation pipeline
@@ -90,6 +100,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseMiddleware<HttpRequestLoggingMiddleware>();
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
