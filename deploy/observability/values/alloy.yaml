@@ -99,7 +99,7 @@ alloy:
           "__address__" = "rabbitmq.default.svc.cluster.local:15692",
           "__metrics_path__" = "/metrics/detailed",
           "__param_family" = "queue_coarse_metrics",
-          "job" = "rabbitmq"
+          "job" = "rabbitmq",
         }]
         scrape_interval = "30s"
         forward_to = [prometheus.remote_write.local.receiver]

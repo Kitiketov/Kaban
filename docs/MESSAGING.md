@@ -57,7 +57,7 @@ Client: HTTP-ответ с данными Worker (включая TaskId)
 | Worker transport DI | `Worker/Program.cs`: `AddConsumer<TaskCreateConsumer>()`, `UsingRabbitMq`, `ConfigureEndpoints(context)`                |
 | Worker DB           | `Worker/Infrastructure/Database/Program.cs`: `KabanDatabaseContext`; `Worker/Program.cs`: `AddDbContext(...UseNpgsql)`  |
 | Worker обработчик   | `Worker/Features/Tasks/TaskCreateConsumer.cs`: `AddAsync` -> `SaveChangesAsync` -> `RespondAsync<TaskCreateSuccess>`    |
-| Realtime            | Пока только health; SignalR/MQ consumers отсутствуют                                                                    |
+| Realtime            | SignalR Hub с JWT и consumer события `BoardChanged`                                                                     |
 
 **Терминологический нюанс:** `TaskCreateEvent` в текущем коде по смыслу *запрос на создание*, а не публичное событие о
 завершении. Для новых контрактов называй request `CreateTaskRequested`/`...Command`; при переименовании текущего типа
@@ -96,6 +96,20 @@ Client: HTTP-ответ с данными Worker (включая TaskId)
   любую инфраструктурную аварию под 400; текущий handler для Fault так делает и требует доработки.
 - Для Worker: limited retry/redelivery, `_error` queue, логирование correlation ID, outbox для согласования DB commit и
   дополнительного `Publish`, тесты на дубли. Никакой магии exactly-once.
+
+## Обновление открытой доски
+
+После создания или перемещения задачи Worker коммитит изменения, отвечает API через
+`RespondAsync` и публикует `BoardChanged(BoardId)` в RabbitMQ. Realtime доставляет
+событие через SignalR на `/hubs/boards` в группу доски. При подписке сервис проверяет
+access JWT и запрашивает у Worker через `CheckBoardAccessRequest` право пользователя
+на доску. Тайм-аут этой проверки составляет пять секунд.
+
+Стенд перечитывает доску после события и после переподключения. Событие содержит
+только идентификатор доски, поэтому повторная доставка приводит к повторному чтению.
+В текущем локальном стеке один экземпляр Realtime. Событие публикуется отдельно от
+транзакции PostgreSQL и при сбое публикации открытая вкладка может пропустить обновление.
+Новый снимок при переподключении восстанавливает состояние доски.
 
 ## Как формируется ответ клиенту
 
