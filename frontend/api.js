@@ -1,13 +1,3 @@
-const setupKey = "kaban.api-demo.v1";
-const columnNames = ["К работе", "В работе", "Готово"];
-const demoTasks = [
-  ["Описать сценарий переноса", 0],
-  ["Проверить порядок карточек", 0],
-  ["Открыть доску во второй вкладке", 0],
-  ["Перенести карточку между колонками", 1],
-  ["Подготовить тестовые данные", 2],
-];
-
 async function request(path, method = "GET", body, token) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -29,97 +19,32 @@ async function request(path, method = "GET", body, token) {
 }
 
 export const getBoard = (id, token) => request(`/kanbans/${id}`, "GET", undefined, token);
+export async function getAccessibleBoard(id, token) {
+  const board = await getBoard(id, token);
+  try {
+    const project = await request(`/projects/${board.projectId}`, "GET", undefined, token);
+    return { board, teamId: project.teamId };
+  } catch (error) {
+    if (error.status === 403 || error.status === 404) return null;
+    throw error;
+  }
+}
 export const moveTask = (id, position, token) => request(`/tasks/${id}`, "PATCH", position, token);
 export const createTask = (boardId, name, columnId, token) =>
   request(`/kanbans/${boardId}/tasks`, "POST", { name, priority: 0, columnId }, token);
 
-function withDemoState(callback) {
-  return navigator.locks.request(setupKey, async () => {
-    const state = JSON.parse(localStorage.getItem(setupKey) ?? "{}");
-    const save = () => localStorage.setItem(setupKey, JSON.stringify(state));
-    return callback(state, save);
+export async function openDemoSession(slot, createNew = false) {
+  const path = createNew ? "project" : "session";
+  const response = await fetch(`/demo/${path}?slot=${slot}`, {
+    method: "POST",
+    headers: { "X-Kaban-Demo": "1" },
   });
+  if (!response.ok) throw new Error(`Не удалось подключить общий тестовый стенд (HTTP ${response.status}).`);
+  return response.json();
 }
 
-async function signIn(state, save, slot) {
-  const key = slot === "2" ? "secondCredentials" : "credentials";
-  if (!state[key]) {
-    state[key] = {
-      email: `kaban-demo-${crypto.randomUUID()}@example.com`,
-      password: crypto.randomUUID(),
-    };
-    save();
-  }
-  const credentials = state[key];
-  try {
-    return await request("/auth/sessions", "POST", credentials);
-  } catch (error) {
-    if (error.status !== 401) throw error;
-    await request("/users", "POST", { ...credentials, name: `Пользователь ${slot}` });
-    return request("/auth/sessions", "POST", credentials);
-  }
-}
-
-export function openDemoSession(slot) {
-  return withDemoState(async (state, save) => {
-    const owner = await signIn(state, save, "1");
-    if (!state.teamId) {
-      const team = await request("/teams", "POST", { name: "Тестовая команда" }, owner.accessToken);
-      state.teamId = team.id;
-      save();
-    }
-    const session = slot === "2" ? await signIn(state, save, slot) : owner;
-    const profile = await request("/users/me", "GET", undefined, session.accessToken);
-    if (slot === "2") {
-      const team = await request(`/teams/${state.teamId}`, "GET", undefined, owner.accessToken);
-      if (!team.members.some((member) => member.userId === profile.id)) {
-        await request(`/teams/${state.teamId}/members`, "POST", { userId: profile.id }, owner.accessToken);
-      }
-    }
-    const team = await request(`/teams/${state.teamId}`, "GET", undefined, session.accessToken);
-    return { token: session.accessToken, userId: profile.id, teamId: team.id, teamName: team.name };
-  });
-}
-
-export function prepareBoard(session, createNew = false) {
-  return withDemoState(async (state, save) => {
-    const { token, teamId } = session;
-    if (!createNew && state.ready) return getBoard(state.boardId, token);
-
-    if (createNew && state.ready) {
-      delete state.projectId;
-      delete state.boardId;
-      state.ready = false;
-      save();
-    }
-    if (!state.projectId) {
-      const project = await request(`/teams/${teamId}/projects`, "POST", { name: "Тестовый проект" }, token);
-      state.projectId = project.id;
-      save();
-    }
-    if (!state.boardId) {
-      const board = await request(`/projects/${state.projectId}/kanbans`, "POST", { name: "Тестовая доска" }, token);
-      state.boardId = board.id;
-      save();
-    }
-
-    const board = await getBoard(state.boardId, token);
-    const columns = new Map(board.columns.map((column) => [column.name, column]));
-    for (const name of columnNames) {
-      if (!columns.has(name)) {
-        const column = await request(`/kanbans/${board.id}/columns`, "POST", { name }, token);
-        columns.set(name, column);
-      }
-    }
-    const existingNames = new Set(board.columns.flatMap((column) => column.tasks.map((task) => task.name)));
-    for (const [name, index] of demoTasks) {
-      if (!existingNames.has(name)) {
-        await createTask(board.id, name, columns.get(columnNames[index]).id, token);
-      }
-    }
-    const snapshot = await getBoard(board.id, token);
-    state.ready = true;
-    save();
-    return snapshot;
-  });
+export async function refreshDemoSession(session) {
+  const tokens = await request("/auth/tokens/refresh", "POST", undefined, session.refreshToken);
+  session.token = tokens.accessToken;
+  session.refreshToken = tokens.refreshToken;
 }

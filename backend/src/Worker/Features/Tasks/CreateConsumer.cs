@@ -1,4 +1,5 @@
 ﻿using Contracts.Features.Tasks.Common;
+using Contracts.Features.Boards;
 using Contracts.Features.Tasks.Create;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Features.Tasks.Domain;
@@ -72,5 +73,6 @@ public sealed class TaskCreateConsumer(
         logger.LogInformation("Created task {TaskId} in column {ColumnId}", task.Id, task.BoardColumnId);
 
         await context.RespondAsync(task.ToTaskSuccess(request.UserId));
+        await context.Publish(new BoardChanged(request.KanbanId), ct);
     }
 }

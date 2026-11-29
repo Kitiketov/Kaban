@@ -20,6 +20,7 @@
     .drop-after { border-bottom: 3px solid #2864c7; }
     section.drop-end { outline: 2px solid #2864c7; outline-offset: -2px; }
   </style>
+  <script src="/signalr.min.js" defer></script>
   <script src="board.js" type="module"></script>
 </head>
 <body>
@@ -34,7 +35,12 @@
     <button id="create-project" type="button" disabled>Создать проект</button>
   </header>
   <p id="identity"></p>
-  <p>Откройте эту доску во второй вкладке и переключитесь на другого пользователя. Тестовые аккаунты автоматически добавляются в одну команду.</p>
+  <form id="open-board">
+    <label>ID доски <input name="boardId" type="number" min="1" max="2147483647" required></label>
+    <button type="submit" disabled>Открыть доску</button>
+  </form>
+  <p id="realtime" role="status"></p>
+  <p>Откройте эту доску в другом браузере и выберите другого пользователя. Оба аккаунта входят в общую тестовую команду.</p>
   <form id="create-task">
     <label>Название задачи <input name="title" required maxlength="64"></label>
     <label>Колонка <select name="column" required></select></label>

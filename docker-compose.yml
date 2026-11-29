@@ -1,6 +1,8 @@
 services:
   frontend:
-    image: nginx:alpine
+    build:
+      context: .
+      dockerfile: deploy/docker/Frontend.Dockerfile
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
@@ -16,6 +18,13 @@ services:
       - kaban_seq:/data
     ports:
       - "127.0.0.1:5341:80"
+
+  demo:
+    image: node:24-alpine
+    command: ["node", "/app/demo.mjs"]
+    volumes:
+      - ./deploy/docker/demo.mjs:/app/demo.mjs:ro
+      - kaban_demo:/data
 
   postgres:
     image: postgres:16-alpine
@@ -110,6 +119,7 @@ services:
       context: .
       dockerfile: deploy/docker/Realtime.Dockerfile
     environment:
+      Auth__SigningKey: ${KABAN_AUTH_SIGNING_KEY:-7VshwM2uV6LpEwK9YFm8NxQr4tZ2bX1c5N8JkWq3mP0=}
       ASPNETCORE_URLS: http://0.0.0.0:80
       RabbitMq__Host: rabbitmq
       RabbitMq__Username: kaban
@@ -125,6 +135,7 @@ services:
       - "127.0.0.1:5082:80"
 
 volumes:
+  kaban_demo:
   kaban_pg:
   kaban_rabbit:
   kaban_seq:
