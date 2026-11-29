@@ -1,4 +1,5 @@
-﻿using Contracts.Features.Tasks.Common;
+﻿using Contracts.Features.Boards;
+using Contracts.Features.Tasks.Common;
 using Contracts.Features.Tasks.Create;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Features.Tasks.Domain;
@@ -24,6 +25,10 @@ public sealed class TaskCreateConsumer(
         var columnExists = await boardAccess.ColumnExistsOnBoardAsync(request.KanbanId, request.ColumnId, ct);
         if (!columnExists)
         {
+            logger.LogWarning(
+                "Task creation rejected: column {ColumnId} does not belong to board {BoardId}",
+                request.ColumnId,
+                request.KanbanId);
             await context.RespondAsync(new TaskColumnNotFound(request.KanbanId, request.ColumnId));
             return;
         }
@@ -33,6 +38,10 @@ public sealed class TaskCreateConsumer(
             var userExists = await boardAccess.HasUserAccessAsync(request.UserId.Value, request.KanbanId, ct);
             if (!userExists)
             {
+                logger.LogWarning(
+                    "Task creation rejected: user {UserId} has no access to board {BoardId}",
+                    request.UserId.Value,
+                    request.KanbanId);
                 await context.RespondAsync(new TaskUserNotFound(request.UserId.Value));
                 return;
             }
@@ -72,5 +81,6 @@ public sealed class TaskCreateConsumer(
         logger.LogInformation("Created task {TaskId} in column {ColumnId}", task.Id, task.BoardColumnId);
 
         await context.RespondAsync(task.ToTaskSuccess(request.UserId));
+        await context.Publish(new BoardChanged(request.KanbanId), ct);
     }
 }

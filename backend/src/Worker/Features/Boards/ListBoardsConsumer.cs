@@ -18,6 +18,6 @@ public sealed class ListBoardsConsumer(KabanDatabaseContext db, ILogger<ListBoar
             .ToListAsync(ct);
         await context.RespondAsync(new ListBoardsSuccess(rows));
 
-        logger.LogInformation("Returned {BoardCount} boards for project {ProjectId}", rows.Count, request.ProjectId);
+        logger.LogInformation("Loaded {BoardCount} boards for project {ProjectId}", rows.Count, request.ProjectId);
     }
 }

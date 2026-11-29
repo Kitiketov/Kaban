@@ -31,6 +31,15 @@ public sealed class DeleteBoardConsumer(KabanDatabaseContext db, ILogger<DeleteB
 
         await context.RespondAsync(new DeleteBoardSuccess(deleted));
 
-        logger.LogInformation("Delete board result for {BoardId}: {Deleted}", request.BoardId, deleted);
+        if (deleted)
+        {
+            logger.LogInformation("Deleted board {BoardId}", request.BoardId);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Board {BoardId} was not found; nothing to delete",
+                request.BoardId);
+        }
     }
 }

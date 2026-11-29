@@ -1,0 +1,84 @@
+{
+  "uid": "kaban-overview",
+  "title": "Kaban — API и Worker",
+  "tags": ["kaban", "observability"],
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "API: запросы по результату",
+      "description": "Число запросов в секунду по классам HTTP-ответа. При малом трафике значения будут близки к нулю.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(http_server_request_duration_seconds_count{job=\"kaban-api\",http_response_status_code=~\"2..\"}[5m]))", "legendFormat": "2xx — успех" },
+        { "refId": "B", "expr": "sum(rate(http_server_request_duration_seconds_count{job=\"kaban-api\",http_response_status_code=~\"4..\"}[5m]))", "legendFormat": "4xx — ошибка запроса" },
+        { "refId": "C", "expr": "sum(rate(http_server_request_duration_seconds_count{job=\"kaban-api\",http_response_status_code=~\"5..\"}[5m]))", "legendFormat": "5xx — ошибка сервера" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 2,
+      "title": "API: p95 длительности запроса",
+      "description": "95% HTTP-запросов завершились быстрее показанного времени.",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"kaban-api\"}[5m])))", "legendFormat": "p95" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 3,
+      "title": "Worker: обработка сообщений",
+      "description": "Скорость обработки сообщений по consumer и исходу. fault означает технический сбой обработки.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum by (message_type, processing_outcome) (rate(task_processed_total{job=\"kaban-worker\"}[5m]))", "legendFormat": "{{message_type}} / {{processing_outcome}}" }],
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
+    },
+    {
+      "id": 4,
+      "title": "Worker: p95 длительности обработки",
+      "description": "Время обработки сообщения; серии разделены по типу consumer и исходу.",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, message_type, processing_outcome) (rate(task_processing_duration_seconds_bucket{job=\"kaban-worker\"}[5m])))", "legendFormat": "{{message_type}} / {{processing_outcome}}" }],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "id": 5,
+      "title": "Worker: сообщений в обработке сейчас",
+      "description": "Сообщения, уже принятые Worker и ещё обрабатываемые. Это не длина очереди RabbitMQ; 0 обычно означает, что Worker свободен.",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 16, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(task_pending_total{job=\"kaban-worker\"})", "instant": true }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 6,
+      "title": "RabbitMQ: сообщения в очереди",
+      "description": "Показывает сообщения, ожидающие обработки. Требует rabbitmq_prometheus и доступный Alloy адрес Service:15692; без них панель будет No data.",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 16, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "refId": "A", "expr": "sum(rabbitmq_detailed_queue_messages_ready)", "legendFormat": "ожидают обработки" }],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 7,
+      "title": "Логи приложений",
+      "description": "Структурированные логи API, Worker и Realtime из Loki. Ищи по CorrelationId или TraceId.",
+      "type": "logs",
+      "gridPos": { "x": 0, "y": 22, "w": 24, "h": 9 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [{ "refId": "A", "expr": "{service_name=~\"kaban-api|kaban-worker|kaban-realtime\"}", "queryType": "range" }]
+    }
+  ]
+}
