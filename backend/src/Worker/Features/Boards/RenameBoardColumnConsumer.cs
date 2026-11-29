@@ -17,7 +17,10 @@ public sealed class RenameBoardColumnConsumer(KabanDatabaseContext db, ILogger<R
         var column = await db.BoardColumns.FirstOrDefaultAsync(x => x.Id == request.ColumnId, ct);
 
         if (column is null)
+        {
+            logger.LogWarning("Board column {ColumnId} was not found while renaming it", request.ColumnId);
             throw new InvalidOperationException("Board column not found.");
+        }
 
         column.ColumnName = request.Name;
         await db.SaveChangesAsync(ct);
@@ -25,6 +28,6 @@ public sealed class RenameBoardColumnConsumer(KabanDatabaseContext db, ILogger<R
             column.BoardOrder));
         await context.Publish(new BoardChanged(column.BoardId), ct);
 
-        logger.LogInformation("Renamed column {ColumnId} on board {BoardId}", column.Id, column.BoardId);
+        logger.LogInformation("Renamed board column {ColumnId} on board {BoardId}", column.Id, column.BoardId);
     }
 }

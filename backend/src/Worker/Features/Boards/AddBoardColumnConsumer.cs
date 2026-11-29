@@ -19,7 +19,10 @@ public sealed class AddBoardColumnConsumer(KabanDatabaseContext db, ILogger<AddB
         await db.Database.AcquireResourceLockAsync(LockResource.Board, request.BoardId, ct);
 
         if (!await db.Boards.AsNoTracking().AnyAsync(x => x.Id == request.BoardId, ct))
+        {
+            logger.LogWarning("Cannot add column to board {BoardId}: board was not found", request.BoardId);
             throw new InvalidOperationException("Board not found.");
+        }
 
         var order = (await db.BoardColumns.Where(x => x.BoardId == request.BoardId)
             .MaxAsync(x => (int?)x.BoardOrder, ct) ?? -1) + 1;
@@ -40,7 +43,8 @@ public sealed class AddBoardColumnConsumer(KabanDatabaseContext db, ILogger<AddB
             new AddBoardColumnSuccess(column.Id, column.BoardId, column.ColumnName, column.BoardOrder));
         await context.Publish(new BoardChanged(column.BoardId), ct);
 
-        logger.LogInformation("Added column {ColumnId} to board {BoardId} at order {Order}", column.Id,
-            column.BoardId, order);
+        logger.LogInformation("Added column {ColumnId} to board {BoardId} at order {Order}",
+            column.Id, column.BoardId, order);
     }
 }
+
