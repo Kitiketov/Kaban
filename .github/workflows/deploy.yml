@@ -31,9 +31,6 @@ jobs:
           - name: realtime
             context: .
             dockerfile: deploy/docker/Realtime.Dockerfile
-          - name: frontend
-            context: .
-            dockerfile: deploy/docker/Frontend.Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,3 +54,4 @@ jobs:
           push: true
           cache-from: type=gha,scope=${{ matrix.service.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service.name }}
+            
