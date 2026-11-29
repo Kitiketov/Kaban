@@ -17,10 +17,6 @@ loki:
           period: 24h
   limits_config:
     allow_structured_metadata: true
-    retention_period: 168h
-  compactor:
-    retention_enabled: true
-    delete_request_store: filesystem
   querier:
     max_concurrent: 2
   analytics:
@@ -29,7 +25,6 @@ singleBinary:
   replicas: 1
   persistence:
     enabled: false
-    size: 8Gi
   resources:
     requests: {cpu: 100m, memory: 256Mi}
     limits: {cpu: '1', memory: 768Mi}

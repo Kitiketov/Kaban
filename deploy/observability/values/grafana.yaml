@@ -3,8 +3,7 @@ replicas: 1
 admin:
   existingSecret: grafana-admin
 persistence:
-  enabled: true
-  size: 2Gi
+  enabled: false
 initChownData:
   enabled: false
 resources:

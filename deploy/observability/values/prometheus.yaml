@@ -2,10 +2,7 @@ server:
   fullnameOverride: prometheus
   replicaCount: 1
   persistentVolume:
-    enabled: true
-    size: 8Gi
-  retention: 7d
-  retentionSize: 6GB
+    enabled: false
   extraFlags:
     - web.enable-lifecycle
     - web.enable-remote-write-receiver
