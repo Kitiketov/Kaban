@@ -21,7 +21,7 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
             await db.Database.AcquireResourceLockAsync(LockResource.BoardColumn, request.ColumnId, ct);
 
             var column = await db.BoardColumns.FirstOrDefaultAsync(x => x.Id == request.ColumnId, ct);
-            
+
             if (column is not null)
             {
                 boardId = column.BoardId;

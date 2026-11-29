@@ -31,13 +31,13 @@ public sealed class UpdateTaskConsumer(
 
         var isColumnChanged = task.BoardColumnId != request.ColumnId;
         var boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
-       
+
         if (boardId is null)
         {
             await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
             return;
         }
-        
+
         if (request.UserId.HasValue)
         {
             var userHasAccess = await boardAccess.HasUserAccessAsync(request.UserId.Value, boardId!.Value, ct);

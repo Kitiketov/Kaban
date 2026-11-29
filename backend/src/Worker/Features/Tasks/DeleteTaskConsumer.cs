@@ -26,7 +26,7 @@ public sealed class DeleteTaskConsumer(
             await context.RespondAsync(new TaskNotFound(request.TaskId));
             return;
         }
-        
+
         var affected = await dbContext.Tasks.Where(t => t.Id == request.TaskId).ExecuteDeleteAsync(ct);
         if (affected == 0)
         {
