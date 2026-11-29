@@ -1,3 +1,4 @@
+using Contracts.Features.Boards;
 using Contracts.Features.Boards.AddColumn;
 using Kaban.Worker.Features.Boards.Domain;
 using Kaban.Worker.Infrastructure.Database;
@@ -37,6 +38,7 @@ public sealed class AddBoardColumnConsumer(KabanDatabaseContext db, ILogger<AddB
 
         await context.RespondAsync(
             new AddBoardColumnSuccess(column.Id, column.BoardId, column.ColumnName, column.BoardOrder));
+        await context.Publish(new BoardChanged(column.BoardId), ct);
 
         logger.LogInformation("Added column {ColumnId} to board {BoardId} at order {Order}", column.Id,
             column.BoardId, order);

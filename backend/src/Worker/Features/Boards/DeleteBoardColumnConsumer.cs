@@ -1,3 +1,4 @@
+using Contracts.Features.Boards;
 using Contracts.Features.Boards.DeleteColumn;
 using Kaban.Worker.Infrastructure.Database;
 using MassTransit;
@@ -13,7 +14,7 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
         var request = context.Message;
         var ct = context.CancellationToken;
 
-        var deleted = false;
+        var boardId = default(int?);
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
         {
             await db.Database.AcquireResourceLockAsync(LockResource.BoardColumn, request.ColumnId, ct);
@@ -23,14 +24,16 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
             {
                 db.Remove(column);
                 await db.SaveChangesAsync(ct);
-                deleted = true;
+                boardId = column.BoardId;
             }
 
             await tx.CommitAsync(ct);
         }
 
-        await context.RespondAsync(new DeleteBoardColumnSuccess(deleted));
+        await context.RespondAsync(new DeleteBoardColumnSuccess(boardId.HasValue));
+        if (boardId is { } changedBoardId)
+            await context.Publish(new BoardChanged(changedBoardId), ct);
 
-        logger.LogInformation("Delete column result for {ColumnId}: {Deleted}", request.ColumnId, deleted);
+        logger.LogInformation("Delete column result for {ColumnId}: {Deleted}", request.ColumnId, boardId.HasValue);
     }
 }
