@@ -19,6 +19,9 @@ jobs:
     strategy:
       matrix:
         service:
+          - name: frontend
+            context: .
+            dockerfile: deploy/docker/Frontend.Dockerfile
           - name: api
             context: .
             dockerfile : deploy/docker/Api.Dockerfile
