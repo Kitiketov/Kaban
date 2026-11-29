@@ -1,3 +1,4 @@
+using Contracts.Features.Boards;
 using Contracts.Features.Boards.Rename;
 using Kaban.Worker.Infrastructure.Database;
 using MassTransit;
@@ -24,7 +25,7 @@ public sealed class RenameBoardConsumer(KabanDatabaseContext db, ILogger<RenameB
         board.Name = request.Name;
         await db.SaveChangesAsync(ct);
         await context.RespondAsync(new RenameBoardSuccess(board.Id, board.ProjectId, board.Name));
-
+        await context.Publish(new BoardChanged(board.Id), ct);
         logger.LogInformation("Renamed board {BoardId} in project {ProjectId}", board.Id, board.ProjectId);
     }
 }
