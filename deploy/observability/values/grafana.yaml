@@ -9,7 +9,27 @@ initChownData:
 resources:
   requests: {cpu: 100m, memory: 192Mi}
   limits: {cpu: '1', memory: 512Mi}
+ingress:
+  enabled: true
+  path: /grafana
+  pathType: Prefix
+  hosts:
+    - ""
+readinessProbe:
+  httpGet:
+    path: /grafana/api/health
+    port: grafana
+livenessProbe:
+  httpGet:
+    path: /grafana/api/health
+    port: grafana
+  initialDelaySeconds: 60
+  timeoutSeconds: 30
+  failureThreshold: 10
 grafana.ini:
+  server:
+    root_url: "%(protocol)s://%(domain)s:%(http_port)s/grafana/"
+    serve_from_sub_path: true
   analytics:
     reporting_enabled: false
     check_for_updates: false

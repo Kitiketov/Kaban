@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kaban — тестовая доска</title>
+  <title>Kaban</title>
   <style>
     body { font: 16px system-ui, sans-serif; margin: 24px; color: #202124; }
     header, form, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     h1 { margin: 0; }
     button { font: inherit; cursor: pointer; }
     button:disabled { cursor: default; }
+    [hidden] { display: none !important; }
     #board { display: grid; grid-template-columns: repeat(3, minmax(210px, 1fr)); gap: 12px; overflow-x: auto; }
     section { padding: 12px; background: #f3f4f5; min-height: 220px; }
     h2 { font-size: 18px; margin: 0 0 12px; }
@@ -26,27 +27,37 @@
 <body>
   <header>
     <h1>Kaban</h1>
-    <label>Активный пользователь
-      <select id="demo-user" disabled>
-        <option value="1">Пользователь 1</option>
-        <option value="2">Пользователь 2</option>
-      </select>
-    </label>
-    <button id="create-project" type="button" disabled>Создать проект</button>
+    <button id="create-board" type="button" hidden>Новая доска</button>
+    <button id="logout" type="button" hidden>Выйти</button>
   </header>
-  <p id="identity"></p>
-  <form id="open-board">
-    <label>ID доски <input name="boardId" type="number" min="1" max="2147483647" required></label>
-    <button type="submit" disabled>Открыть доску</button>
+
+  <form id="auth">
+    <label>Email <input name="email" type="email" required maxlength="320"></label>
+    <label>Имя <input name="name" maxlength="64" placeholder="для регистрации"></label>
+    <label>Пароль <input name="password" type="password" required minlength="8" maxlength="1024"></label>
+    <button type="submit">Войти</button>
+    <button id="register" type="button">Зарегистрироваться</button>
   </form>
-  <p id="realtime" role="status"></p>
-  <p>Откройте эту доску в другом браузере и выберите другого пользователя. Оба аккаунта входят в общую тестовую команду.</p>
-  <form id="create-task">
-    <label>Название задачи <input name="title" required maxlength="64"></label>
-    <label>Колонка <select name="column" required></select></label>
-    <button type="submit" disabled>Создать задачу</button>
-  </form>
-  <p id="status" role="status">Загружаем доску…</p>
-  <main id="board" aria-label="Канбан-доска"></main>
+
+  <div id="workspace" hidden>
+    <p id="identity"></p>
+    <form id="open-board">
+      <label>ID доски <input name="boardId" type="number" min="1" max="2147483647" required></label>
+      <button type="submit">Открыть доску</button>
+    </form>
+    <form id="invite">
+      <label>Пригласить в команду <input name="query" required maxlength="320" placeholder="email или имя"></label>
+      <button type="submit">Добавить</button>
+    </form>
+    <p id="realtime" role="status"></p>
+    <form id="create-task">
+      <label>Название задачи <input name="title" required maxlength="64"></label>
+      <label>Колонка <select name="column" required></select></label>
+      <button type="submit" disabled>Создать задачу</button>
+    </form>
+  </div>
+
+  <p id="status" role="status">Войдите или зарегистрируйтесь.</p>
+  <main id="board" aria-label="Канбан-доска" hidden></main>
 </body>
 </html>

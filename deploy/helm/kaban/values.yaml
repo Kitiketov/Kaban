@@ -6,7 +6,7 @@ image:
 aspnetcoreEnvironment: Development
 
 otel:
-  endpoint: ""
+  endpoint: http://alloy.monitoring.svc.cluster.local:4318
   protocol: http/protobuf
 
 appSecurityContext:
@@ -91,7 +91,7 @@ realtime:
       memory: 256Mi
 
 frontend:
-  enabled: false
+  enabled: true
   replicas: 1
   port: 8080
   resources:
