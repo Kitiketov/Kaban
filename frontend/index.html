@@ -5,59 +5,628 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kaban</title>
   <style>
-    body { font: 16px system-ui, sans-serif; margin: 24px; color: #202124; }
-    header, form, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-    h1 { margin: 0; }
-    button { font: inherit; cursor: pointer; }
-    button:disabled { cursor: default; }
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --surface-muted: #f1f3f6;
+      --col-bg: #ebedf2;
+      --border: #e2e5eb;
+      --border-strong: #cbd2dc;
+      --text: #111827;
+      --text-muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 10px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, .05);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      font-variant-numeric: tabular-nums;
+    }
     [hidden] { display: none !important; }
-    #board { display: grid; grid-template-columns: repeat(3, minmax(210px, 1fr)); gap: 12px; overflow-x: auto; }
-    section { padding: 12px; background: #f3f4f5; min-height: 220px; }
-    h2 { font-size: 18px; margin: 0 0 12px; }
-    ol { list-style: none; padding: 0; margin: 0; }
-    li { padding: 10px; margin-bottom: 8px; background: white; border: 1px solid #ccc; cursor: grab; }
-    .actions { gap: 5px; margin-top: 8px; }
-    .drop-before { border-top: 3px solid #2864c7; }
-    .drop-after { border-bottom: 3px solid #2864c7; }
-    section.drop-end { outline: 2px solid #2864c7; outline-offset: -2px; }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 22px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Buttons & Inputs */
+    button, input, select {
+      font: inherit;
+      color: inherit;
+    }
+    input, select {
+      height: 34px;
+      padding: 5px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+    }
+    input:disabled, select:disabled {
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    button {
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background .15s, border-color .15s, color .15s, opacity .15s;
+    }
+    button:hover:not(:disabled) {
+      background: var(--surface-muted);
+      border-color: #b7c0cd;
+    }
+    button:disabled {
+      cursor: default;
+      opacity: .45;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--surface);
+    }
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-bg);
+      border-color: #fca5a5;
+    }
+    button.icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      font-size: 13px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+    }
+    button.icon-btn:hover:not(:disabled) {
+      background: rgba(15, 23, 42, .06);
+      border-color: transparent;
+      color: var(--text);
+    }
+    button.icon-btn.danger:hover:not(:disabled) {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left, .topbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    #identity {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    #realtime {
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+    #realtime:empty { display: none; }
+    #realtime::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    #realtime.rt-ok { background: #ecfdf5; color: #059669; }
+    #realtime.rt-warn { background: #fffbeb; color: #d97706; }
+    #realtime.rt-err { background: var(--danger-bg); color: var(--danger); }
+
+    /* Auth Card */
+    #auth {
+      max-width: 380px;
+      width: 100%;
+      margin: 40px auto 0;
+      padding: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-heading { margin: 0 0 2px; font-size: 18px; font-weight: 600; }
+    .auth-sub { margin: 0 0 6px; font-size: 13px; color: var(--text-muted); }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #374151;
+    }
+    .field input, .field select { width: 100%; }
+    .auth-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* Workspace Panels */
+    #workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px 14px;
+    }
+    .row + .row {
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    form.inline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    label.inline-field {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    label.check {
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    label.check input { width: 16px; height: 16px; margin: 0; }
+
+    /* Collapsible Drawers */
+    .drawers {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    details.drawer {
+      flex: 1 1 360px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    details.drawer > summary {
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.drawer > summary::-webkit-details-marker { display: none; }
+    details.drawer > summary::after {
+      content: "▾";
+      color: var(--text-muted);
+      transition: transform .15s;
+    }
+    details.drawer[open] > summary::after { transform: rotate(180deg); }
+    details.drawer[open] > summary { border-bottom: 1px solid var(--border); background: #fafbfc; }
+    .drawer-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    ul.compact { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 6px; }
+    ul.compact li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    ul.compact li form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+    /* Task Composer */
+    #create-task {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    #create-task .f-grow { flex: 2 1 170px; }
+    #create-task .f-med { flex: 1 1 130px; }
+    #create-task .f-sm { flex: 0 1 140px; }
+    #create-task .f-grow input,
+    #create-task .f-med select,
+    #create-task .f-sm select,
+    #create-task .f-sm input { width: 100%; }
+
+    /* Status Toast */
+    #status {
+      margin: 0;
+      padding: 8px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+      box-shadow: var(--shadow);
+    }
+    #status.is-error {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: #991b1b;
+    }
+
+    /* Kanban Board */
+    #board {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(276px, 1fr);
+      gap: 14px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      align-items: stretch;
+    }
+    section {
+      padding: 12px;
+      background: var(--col-bg);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: background .15s, border-color .15s;
+    }
+    section.drop-end {
+      background: #eff6ff;
+      border-color: var(--accent);
+    }
+    .col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 28px;
+    }
+    h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #1f2937;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      word-break: break-word;
+    }
+    .col-count {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, .08);
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    ol {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    ol li.card {
+      padding: 11px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      cursor: grab;
+      transition: box-shadow .15s, border-color .15s;
+    }
+    ol li.card:hover:not(.editing) {
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, .07);
+    }
+    ol li.card.editing { cursor: default; }
+    ol li.card.drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
+    ol li.card.drop-after { box-shadow: 0 3px 0 0 var(--accent); }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+    .card-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: var(--surface-muted);
+      color: #475569;
+    }
+    .prio-1 { background: #f1f5f9; color: #475569; }
+    .prio-2 { background: #e0f2fe; color: #0369a1; }
+    .prio-3 { background: #fef3c7; color: #b45309; }
+    .prio-4 { background: #fee2e2; color: #b91c1c; }
+
+    .card-desc {
+      margin-top: 7px;
+      font-size: 13px;
+      color: #4b5563;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 9px;
+      padding-top: 7px;
+      border-top: 1px solid var(--surface-muted);
+    }
+    .actions-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .inline-form {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 7px;
+    }
+    .inline-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .inline-form input, .inline-form select { width: 100%; height: 30px; font-size: 13px; }
+    .inline-form .actions { border-top: none; padding-top: 2px; margin-top: 2px; justify-content: flex-start; gap: 6px; }
+    .inline-form .actions button { height: 30px; padding: 0 10px; font-size: 13px; }
+    .meta { color: var(--text-muted); font-size: 13px; }
   </style>
   <script src="/signalr.min.js" defer></script>
   <script src="board.js" type="module"></script>
 </head>
 <body>
-  <header>
-    <h1>Kaban</h1>
-    <button id="create-board" type="button" hidden>Новая доска</button>
-    <button id="logout" type="button" hidden>Выйти</button>
-  </header>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1>Kaban</h1>
+        <span id="realtime" role="status"></span>
+      </div>
+      <div class="topbar-right">
+        <p id="identity"></p>
+        <button id="refresh-session" type="button" hidden>Обновить токен</button>
+        <button id="logout" type="button" hidden>Выйти</button>
+      </div>
+    </header>
 
-  <form id="auth">
-    <label>Email <input name="email" type="email" required maxlength="320"></label>
-    <label>Имя <input name="name" maxlength="64" placeholder="для регистрации"></label>
-    <label>Пароль <input name="password" type="password" required minlength="8" maxlength="1024"></label>
-    <button type="submit">Войти</button>
-    <button id="register" type="button">Зарегистрироваться</button>
-  </form>
+    <form id="auth">
+      <div>
+        <h2 class="auth-heading">Вход в рабочее пространство</h2>
+        <p class="auth-sub">Войдите или создайте новый аккаунт</p>
+      </div>
+      <label class="field">Email <input name="email" type="email" required maxlength="320" placeholder="you@example.com"></label>
+      <label class="field">Имя <input name="name" maxlength="64" placeholder="только для регистрации"></label>
+      <label class="field">Пароль <input name="password" type="password" required minlength="8" maxlength="1024" placeholder="минимум 8 символов"></label>
+      <div class="auth-actions">
+        <button type="submit" class="primary">Войти</button>
+        <button id="register" type="button">Регистрация</button>
+      </div>
+    </form>
 
-  <div id="workspace" hidden>
-    <p id="identity"></p>
-    <form id="open-board">
-      <label>ID доски <input name="boardId" type="number" min="1" max="2147483647" required></label>
-      <button type="submit">Открыть доску</button>
-    </form>
-    <form id="invite">
-      <label>Пригласить в команду <input name="query" required maxlength="320" placeholder="email или имя"></label>
-      <button type="submit">Добавить</button>
-    </form>
-    <p id="realtime" role="status"></p>
-    <form id="create-task">
-      <label>Название задачи <input name="title" required maxlength="64"></label>
-      <label>Колонка <select name="column" required></select></label>
-      <button type="submit" disabled>Создать задачу</button>
-    </form>
+    <div id="workspace" hidden>
+      <div class="panel">
+        <div class="row">
+          <label class="inline-field">Команда <select id="team-select"></select></label>
+          <label class="inline-field">Проект <select id="project-select"></select></label>
+          <label class="inline-field">Доска <select id="board-select"></select></label>
+          <form id="open-board" class="inline">
+            <label class="inline-field">ID доски <input name="boardId" type="number" min="1" max="2147483647" style="width: 100px" required></label>
+            <button type="submit">Открыть</button>
+          </form>
+        </div>
+
+        <div class="row">
+          <form id="rename-board" class="inline">
+            <label class="inline-field">Имя доски <input name="name" required maxlength="64" placeholder="Новое имя доски"></label>
+            <button type="submit">Переименовать</button>
+          </form>
+          <form id="add-column" class="inline">
+            <label class="inline-field">Новая колонка <input name="name" required maxlength="64" placeholder="Например, Тестирование"></label>
+            <button type="submit" class="primary">+ Колонка</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="drawers">
+        <details class="drawer">
+          <summary>Пространство: команды, проекты и доски</summary>
+          <div class="drawer-body">
+            <div class="row">
+              <form id="create-team" class="inline">
+                <input name="name" required maxlength="64" placeholder="Новая команда">
+                <button type="submit">Создать команду</button>
+              </form>
+              <button id="delete-team" class="danger" type="button">Удалить команду</button>
+            </div>
+            <div class="row">
+              <form id="create-project" class="inline">
+                <input name="name" required maxlength="64" placeholder="Новый проект">
+                <button type="submit">Создать проект</button>
+              </form>
+              <button id="delete-project" class="danger" type="button">Удалить проект</button>
+            </div>
+            <div class="row">
+              <form id="create-board" class="inline">
+                <input name="name" required maxlength="64" placeholder="Новая доска">
+                <label class="check"><input name="withDefaults" type="checkbox" checked> 3 колонки</label>
+                <button type="submit">Создать доску</button>
+              </form>
+              <button id="delete-board" class="danger" type="button">Удалить доску</button>
+            </div>
+          </div>
+        </details>
+
+        <details id="team-panel" class="drawer">
+          <summary>Команда: участники и роли</summary>
+          <div class="drawer-body">
+            <form id="search-users" class="inline">
+              <label class="inline-field">Поиск пользователей <input name="query" required maxlength="320" placeholder="email или имя"></label>
+              <label class="inline-field">Лимит <input name="limit" type="number" min="1" max="100" value="10" style="width: 68px"></label>
+              <button type="submit">Найти</button>
+            </form>
+            <ul id="user-results" class="compact"></ul>
+
+            <form id="create-role" class="inline">
+              <label class="inline-field">Создать роль <input name="role" required maxlength="64" placeholder="например, reviewer"></label>
+              <button type="submit">Создать роль</button>
+            </form>
+
+            <div>
+              <strong style="font-size: 13px;">Участники команды:</strong>
+              <datalist id="team-roles-datalist"></datalist>
+              <ul id="team-members" class="compact"></ul>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="panel">
+        <form id="create-task">
+          <label class="inline-field f-grow">Задача <input name="title" required maxlength="64" placeholder="Что нужно сделать?"></label>
+          <label class="inline-field f-med">Колонка <select name="column" required></select></label>
+          <label class="inline-field f-sm">Приоритет
+            <select name="priority">
+              <option value="0">Без приоритета</option>
+              <option value="1">Низкий</option>
+              <option value="2">Средний</option>
+              <option value="3">Высокий</option>
+              <option value="4">Очень высокий</option>
+            </select>
+          </label>
+          <label class="inline-field f-med">Исполнитель <select name="userId"></select></label>
+          <label class="inline-field f-sm">Дедлайн <input name="deadline" type="datetime-local"></label>
+          <label class="inline-field f-grow">Описание <input name="description" maxlength="2000" placeholder="необязательно"></label>
+          <button type="submit" class="primary" disabled>Создать задачу</button>
+        </form>
+      </div>
+    </div>
+
+    <p id="status" role="status">Войдите или зарегистрируйтесь.</p>
+    <main id="board" aria-label="Канбан-доска" hidden></main>
   </div>
-
-  <p id="status" role="status">Войдите или зарегистрируйтесь.</p>
-  <main id="board" aria-label="Канбан-доска" hidden></main>
 </body>
 </html>
