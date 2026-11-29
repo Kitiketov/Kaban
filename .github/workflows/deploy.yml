@@ -83,12 +83,18 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
-     
+
+      - name: Lint Helm chart
+        run: |
+          if command -v helm >/dev/null 2>&1; then
+            helm lint deploy/helm/kaban --set "image.tag=${GITHUB_SHA}"
+          fi
+
       - uses: ./.github/actions/setup-yc
         with:
           sa-key: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
           folder-id: ${{ secrets.YC_FOLDER_ID }}
-    
+
       - id: up
         name: Start VM and wait for k3s
         env:
@@ -97,3 +103,55 @@ jobs:
           install -m 600 /dev/null "$RUNNER_TEMP/ssh-key"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh-key"
           SSH_KEY="$RUNNER_TEMP/ssh-key" deploy/vm/vm.sh up
+
+      - name: Deploy Helm chart
+        env:
+          VM_IP: ${{ steps.up.outputs.ip }}
+          SSH_KEY: ${{ runner.temp }}/ssh-key
+          IMAGE_REGISTRY: ${{ env.REGISTRY }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          REGISTRY_LOWER=${IMAGE_REGISTRY,,}
+          SSH_OPTS=(
+            -i "$SSH_KEY"
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=accept-new
+            -o ConnectTimeout=10
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=4
+          )
+
+          tar -C deploy/helm -czf - kaban | ssh "${SSH_OPTS[@]}" "kaban-ci@${VM_IP}" \
+            'rm -rf /tmp/kaban-chart && mkdir -p /tmp/kaban-chart && tar -xzf - -C /tmp/kaban-chart'
+
+          ssh "${SSH_OPTS[@]}" "kaban-ci@${VM_IP}" \
+            "set -euo pipefail
+             export KUBECONFIG=/home/kaban-ci/.kube/config
+             trap 'rm -rf /tmp/kaban-chart' EXIT
+             helm lint /tmp/kaban-chart/kaban --set image.registry='$REGISTRY_LOWER' --set image.tag='$IMAGE_TAG'
+             if ! helm upgrade --install kaban /tmp/kaban-chart/kaban \
+               --namespace default \
+               --wait \
+               --timeout 10m \
+               --set image.registry='$REGISTRY_LOWER' \
+               --set image.tag='$IMAGE_TAG'; then
+               kubectl get pods,jobs -o wide || true
+               kubectl get events --sort-by=.lastTimestamp | tail -n 30 || true
+               exit 1
+             fi
+             kubectl get pods,svc,ingress -o wide"
+
+      - name: Summary
+        env:
+          VM_IP: ${{ steps.up.outputs.ip }}
+        run: |
+          {
+            echo "Деплой завершён, коммит \`${GITHUB_SHA}\`"
+            echo
+            echo "- Swagger UI: http://${VM_IP}/swagger"
+            echo "- API: http://${VM_IP}/api"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ssh-key"
