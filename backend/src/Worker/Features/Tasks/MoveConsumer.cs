@@ -1,5 +1,5 @@
-﻿using Contracts.Features.Tasks.Common;
-using Contracts.Features.Boards;
+﻿using Contracts.Features.Boards;
+using Contracts.Features.Tasks.Common;
 using Contracts.Features.Tasks.Move;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Infrastructure.Database;
