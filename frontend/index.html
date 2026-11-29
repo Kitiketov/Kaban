@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kaban — тестовая доска</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 24px; color: #202124; }
+    header, form, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    h1 { margin: 0; }
+    button { font: inherit; cursor: pointer; }
+    button:disabled { cursor: default; }
+    #board { display: grid; grid-template-columns: repeat(3, minmax(210px, 1fr)); gap: 12px; overflow-x: auto; }
+    section { padding: 12px; background: #f3f4f5; min-height: 220px; }
+    h2 { font-size: 18px; margin: 0 0 12px; }
+    ol { list-style: none; padding: 0; margin: 0; }
+    li { padding: 10px; margin-bottom: 8px; background: white; border: 1px solid #ccc; cursor: grab; }
+    .actions { gap: 5px; margin-top: 8px; }
+    .drop-before { border-top: 3px solid #2864c7; }
+    .drop-after { border-bottom: 3px solid #2864c7; }
+    section.drop-end { outline: 2px solid #2864c7; outline-offset: -2px; }
+  </style>
+  <script src="board.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <h1>Kaban</h1>
+    <label>Активный пользователь
+      <select id="demo-user" disabled>
+        <option value="1">Пользователь 1</option>
+        <option value="2">Пользователь 2</option>
+      </select>
+    </label>
+    <button id="create-project" type="button" disabled>Создать проект</button>
+  </header>
+  <p id="identity"></p>
+  <p>Откройте эту доску во второй вкладке и переключитесь на другого пользователя. Тестовые аккаунты автоматически добавляются в одну команду.</p>
+  <form id="create-task">
+    <label>Название задачи <input name="title" required maxlength="64"></label>
+    <label>Колонка <select name="column" required></select></label>
+    <button type="submit" disabled>Создать задачу</button>
+  </form>
+  <p id="status" role="status">Загружаем доску…</p>
+  <main id="board" aria-label="Канбан-доска"></main>
+</body>
+</html>
