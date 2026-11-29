@@ -1,4 +1,5 @@
-﻿using Contracts.Features.Tasks.Common;
+﻿using Contracts.Features.Boards;
+using Contracts.Features.Tasks.Common;
 using Contracts.Features.Tasks.Move;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Infrastructure.Database;
@@ -27,14 +28,11 @@ public sealed class TaskMoveConsumer(
             return;
         }
 
-        if (task.BoardColumnId != request.ColumnId)
+        var boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
+        if (boardId is null)
         {
-            var boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
-            if (boardId is null)
-            {
-                await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
-                return;
-            }
+            await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
+            return;
         }
 
         await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
@@ -68,5 +66,6 @@ public sealed class TaskMoveConsumer(
             task.Id, task.TaskRank, task.BoardColumnId);
 
         await context.RespondAsync(task.ToTaskSuccess(assignedUserId));
+        await context.Publish(new BoardChanged(boardId.Value), ct);
     }
 }

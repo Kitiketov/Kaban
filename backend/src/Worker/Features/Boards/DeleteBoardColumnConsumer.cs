@@ -31,6 +31,15 @@ public sealed class DeleteBoardColumnConsumer(KabanDatabaseContext db, ILogger<D
 
         await context.RespondAsync(new DeleteBoardColumnSuccess(deleted));
 
-        logger.LogInformation("Delete column result for {ColumnId}: {Deleted}", request.ColumnId, deleted);
+        if (deleted)
+        {
+            logger.LogInformation("Deleted board column {ColumnId}", request.ColumnId);
+        }
+        else
+        {
+            logger.LogInformation(
+                "Board column {ColumnId} was not found; nothing to delete",
+                request.ColumnId);
+        }
     }
 }

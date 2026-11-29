@@ -8,7 +8,9 @@ using UserEntity = Kaban.Worker.Features.Users.Domain.Users;
 
 namespace Kaban.Worker.Features.Users;
 
-public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<RegisterUserRequest>
+public sealed class RegisterUserConsumer(
+    KabanDatabaseContext db,
+    ILogger<RegisterUserConsumer> logger) : IConsumer<RegisterUserRequest>
 {
     public async Task Consume(ConsumeContext<RegisterUserRequest> context)
     {
@@ -21,6 +23,7 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
             string.IsNullOrWhiteSpace(request.PasswordHash) || request.PasswordHash.Length > 255)
         {
             await context.RespondAsync(new UserFailure("invalid_request"));
+            logger.LogWarning("User registration rejected: request data is invalid");
             return;
         }
 
@@ -35,7 +38,11 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
             if (!emailExists)
             {
                 var user = new UserEntity
-                { Email = request.Email, Name = request.Name.Trim(), HashedPassword = request.PasswordHash };
+                {
+                    Email = request.Email,
+                    Name = request.Name.Trim(),
+                    HashedPassword = request.PasswordHash
+                };
                 db.Add(user);
                 await db.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
@@ -45,11 +52,15 @@ public sealed class RegisterUserConsumer(KabanDatabaseContext db) : IConsumer<Re
 
         if (emailExists)
         {
+            logger.LogInformation("User registration rejected: email is already registered");
             await context.RespondAsync(new UserFailure("email_conflict"));
             return;
         }
 
-        await context.RespondAsync(result
-            ?? throw new InvalidOperationException("User registration result was not created."));
+        var success = result
+                      ?? throw new InvalidOperationException("User registration result was not created.");
+
+        await context.RespondAsync(success);
+        logger.LogInformation("Registered user {UserId}", success.UserId);
     }
 }

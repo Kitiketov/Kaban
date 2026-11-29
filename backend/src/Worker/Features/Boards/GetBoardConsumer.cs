@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kaban.Worker.Features.Boards;
 
-public sealed class GetBoardConsumer(KabanDatabaseContext db,
+public sealed class GetBoardConsumer(
+    KabanDatabaseContext db,
     ILogger<GetBoardConsumer> logger)
     : IConsumer<GetBoardRequest>
 {
@@ -19,7 +20,10 @@ public sealed class GetBoardConsumer(KabanDatabaseContext db,
             .Select(x => new { x.Id, x.ProjectId, x.Name }).FirstOrDefaultAsync(ct);
 
         if (board is null)
+        {
+            logger.LogWarning("Board {BoardId} was not found while loading it", request.BoardId);
             throw new InvalidOperationException("Board not found.");
+        }
 
         var columns = await db.BoardColumns.AsNoTracking()
             .Where(x => x.BoardId == board.Id)
@@ -28,14 +32,14 @@ public sealed class GetBoardConsumer(KabanDatabaseContext db,
             .ToListAsync(ct);
 
         var details = columns.Select(column => new BoardColumnDetails(
-            column.Id,
-            column.ColumnName,
-            column.BoardOrder,
-            [.. column.Tasks.Select(task => task.ToTaskSuccess())]))
+                column.Id,
+                column.ColumnName,
+                column.BoardOrder,
+                [.. column.Tasks.Select(task => task.ToTaskSuccess())]))
             .ToList();
 
         await context.RespondAsync(new GetBoardSuccess(board.Id, board.ProjectId, board.Name, details));
 
-        logger.LogInformation("Returned board {BoardId} with {ColumnCount} columns", board.Id, columns.Count);
+        logger.LogInformation("Loaded board {BoardId} with {ColumnCount} columns", board.Id, columns.Count);
     }
 }
