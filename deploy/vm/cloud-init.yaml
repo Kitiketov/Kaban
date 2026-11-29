@@ -1,0 +1,18 @@
+#cloud-config
+datasource:
+  Ec2:
+    strict_id: false
+ssh_pwauth: no
+users:
+  - name: kaban-ci
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDQh1IAQb0vtBqj7DPPf26yiVbXyLUTbIWM1WzKnUoNk kaban-ci
+runcmd:
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.36.5+k3s1 INSTALL_K3S_EXEC="--write-kubeconfig-mode 644" sh -
+  - curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+  - mkdir -p /home/kaban-ci/.kube
+  - cp /etc/rancher/k3s/k3s.yaml /home/kaban-ci/.kube/config
+  - chown -R kaban-ci:kaban-ci /home/kaban-ci/.kube
+  - echo "KUBECONFIG=/home/kaban-ci/.kube/config" >> /etc/environment

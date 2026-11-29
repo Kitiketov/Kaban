@@ -1,0 +1,30 @@
+﻿name: down
+
+on:
+  workflow_dispatch:
+
+jobs:
+  down:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    environment:
+      name: vm
+      deployment: false
+    concurrency:
+      group: vm
+      queue: max
+    env:
+      VM_ID: ${{ secrets.VM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-yc
+        with:
+          sa-key: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+          folder-id: ${{ secrets.YC_FOLDER_ID }}
+
+      - name: Down
+        run: deploy/vm/vm.sh down
