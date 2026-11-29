@@ -83,10 +83,12 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+     
       - uses: ./.github/actions/setup-yc
         with:
           sa-key: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
           folder-id: ${{ secrets.YC_FOLDER_ID }}
+    
       - id: up
         name: Start VM and wait for k3s
         env:

@@ -22,9 +22,9 @@ yc compute instance create \
   --zone "$ZONE" \
   --platform standard-v3 \
   --cores 2 \
-  --memory 4 \
+  --memory 8 \
   --core-fraction 100 \
   --preemptible \
-  --create-boot-disk "name=${VM_NAME}-disk,type=network-hdd,size=10,image-folder-id=standard-images,image-family=ubuntu-2404-lts,auto-delete=yes" \
+  --create-boot-disk "name=${VM_NAME}-disk,type=network-hdd,size=20,image-folder-id=standard-images,image-family=ubuntu-2404-lts,auto-delete=yes" \
   --network-interface "subnet-name=default-${ZONE},security-group-ids=${SG_ID},nat-ip-version=ipv4" \
   --metadata-from-file user-data=cloud-init.yaml
