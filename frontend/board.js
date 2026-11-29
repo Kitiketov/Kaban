@@ -29,7 +29,7 @@ import {
   renameColumn,
   searchUsers,
   updateTask,
-} from "./api.js";
+} from "./client.js";
 
 const STORAGE_KEY = "kaban.session";
 const ROLES_STORAGE_PREFIX = "kaban.roles.";
