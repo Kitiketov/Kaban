@@ -27,6 +27,10 @@ kubectl create configmap kaban-grafana-dashboard \
   --namespace "$NAMESPACE" \
   --from-file=kaban.json="$ROOT/dashboards/kaban.json" \
   --dry-run=client -o yaml | kubectl apply -f -
-deploy grafana grafana-community/grafana "$GRAFANA_CHART_VERSION"
+grafana_args=()
+if [[ -n "${GRAFANA_ROOT_URL:-}" ]]; then
+  grafana_args+=(--set-string "env.GF_SERVER_ROOT_URL=$GRAFANA_ROOT_URL")
+fi
+deploy grafana grafana-community/grafana "$GRAFANA_CHART_VERSION" "${grafana_args[@]}"
 kubectl rollout restart deployment/grafana --namespace "$NAMESPACE"
 kubectl rollout status deployment/grafana --namespace "$NAMESPACE" --timeout=10m
