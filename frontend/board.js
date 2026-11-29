@@ -66,7 +66,6 @@ const createRoleForm = document.querySelector("#create-role");
 const rolesDatalist = document.querySelector("#team-roles-datalist");
 const teamMembersList = document.querySelector("#team-members");
 
-const realtimeStatus = document.querySelector("#realtime");
 const taskForm = document.querySelector("#create-task");
 const taskTitle = taskForm.elements.namedItem("title");
 const taskColumn = taskForm.elements.namedItem("column");
@@ -286,11 +285,6 @@ function updateUiState() {
   for (const el of board.querySelectorAll("input, select, button")) {
     el.disabled = loading || el.dataset.locked === "1";
   }
-}
-
-function setRealtime(text, tone = "") {
-  realtimeStatus.textContent = text;
-  realtimeStatus.className = tone ? `rt-${tone}` : "";
 }
 
 function setLoading(value) {
@@ -539,7 +533,6 @@ function clearWorkspace() {
   syncSelectors();
   renderTeamPanel();
   updateIdentityAndUrl();
-  setRealtime("");
   board.replaceChildren();
   updateUiState();
 }
@@ -600,7 +593,6 @@ async function loadProjectSelection(projectId, token, preferredBoard = null) {
     await activateBoard(activeBoard, token);
   } else {
     stopRealtime();
-    setRealtime("На проекте пока нет досок");
     showBoard(undefined, { forceRender: true });
     syncSelectors();
     renderTeamPanel();
@@ -621,7 +613,6 @@ async function loadTeamSelection(teamId, token, preferredProjectId = null, prefe
     await loadProjectSelection(targetProjectId, token, preferredBoard);
   } else {
     stopRealtime();
-    setRealtime("");
     currentProjectId = undefined;
     currentProject = undefined;
     boards = [];
@@ -653,7 +644,6 @@ async function reloadAllFromTeams(token) {
     currentProject = undefined;
     boards = [];
     stopRealtime();
-    setRealtime("");
     showBoard(undefined, { forceRender: true });
     syncSelectors();
     renderTeamPanel();
@@ -781,18 +771,6 @@ async function moveCard(id, columnId, anchorId = null, after = false) {
   } finally {
     setLoading(false);
   }
-}
-
-function addMoveButton(actions, symbol, label, move) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "icon-btn";
-  button.textContent = symbol;
-  button.setAttribute("aria-label", label);
-  button.dataset.locked = move ? "0" : "1";
-  button.disabled = loading || !move;
-  if (move) button.addEventListener("click", move);
-  actions.append(button);
 }
 
 function getAssigneeName(assigneeId) {
@@ -930,7 +908,7 @@ function render() {
     return;
   }
 
-  columns.forEach((column, columnIndex) => {
+  columns.forEach((column) => {
     const section = document.createElement("section");
     section.dataset.columnId = column.id;
     const columnCards = sortedTasks(column);
@@ -1042,7 +1020,7 @@ function render() {
     }
 
     const list = document.createElement("ol");
-    columnCards.forEach((card, index) => {
+    columnCards.forEach((card) => {
       const item = document.createElement("li");
       item.className = "card";
       item.dataset.cardId = card.id;
@@ -1097,20 +1075,6 @@ function render() {
 
         const actions = document.createElement("div");
         actions.className = "actions";
-        const moveGroup = document.createElement("div");
-        moveGroup.className = "actions-group";
-        const manageGroup = document.createElement("div");
-        manageGroup.className = "actions-group";
-
-        const previous = columnCards[index - 1];
-        const next = columnCards[index + 1];
-        const left = columns[columnIndex - 1];
-        const right = columns[columnIndex + 1];
-
-        addMoveButton(moveGroup, "←", "В колонку слева", left && (() => moveCard(card.id, left.id)));
-        addMoveButton(moveGroup, "↑", "Выше в колонке", previous && (() => moveCard(card.id, column.id, previous.id)));
-        addMoveButton(moveGroup, "↓", "Ниже в колонке", next && (() => moveCard(card.id, column.id, next.id, true)));
-        addMoveButton(moveGroup, "→", "В колонку справа", right && (() => moveCard(card.id, right.id)));
 
         const editBtn = document.createElement("button");
         editBtn.type = "button";
@@ -1147,8 +1111,7 @@ function render() {
           }
         });
 
-        manageGroup.append(editBtn, deleteBtn);
-        actions.append(moveGroup, manageGroup);
+        actions.append(editBtn, deleteBtn);
         item.append(actions);
       }
 
@@ -1655,7 +1618,6 @@ function connectBoard(boardId) {
 
   function retry() {
     if (stopped || connection !== hub || retryTimer || accessDenied) return;
-    setRealtime("Realtime отключён. Переподключаемся…", "warn");
     retryTimer = setTimeout(() => {
       retryTimer = undefined;
       void join();
@@ -1664,7 +1626,6 @@ function connectBoard(boardId) {
 
   async function join() {
     if (stopped || connection !== hub) return;
-    setRealtime("Подключаем Realtime…", "warn");
     try {
       await getValidToken();
       if (stopped || connection !== hub) return;
@@ -1675,13 +1636,11 @@ function connectBoard(boardId) {
       }
       await hub.invoke("JoinBoard", boardId);
       if (stopped || connection !== hub) return;
-      setRealtime("Realtime подключён", "ok");
       invalidate();
     } catch (error) {
       if (stopped || connection !== hub) return;
       if (error.message?.includes("Board access denied.")) {
         accessDenied = true;
-        setRealtime("Realtime недоступен (нет доступа)", "err");
       }
       try {
         await hub.stop();

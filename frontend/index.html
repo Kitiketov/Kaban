@@ -157,29 +157,6 @@
       font-size: 12px;
       color: var(--text-muted);
     }
-    #realtime {
-      margin: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 500;
-      background: var(--surface-muted);
-      color: var(--text-muted);
-    }
-    #realtime:empty { display: none; }
-    #realtime::before {
-      content: "";
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-    #realtime.rt-ok { background: #ecfdf5; color: #059669; }
-    #realtime.rt-warn { background: #fffbeb; color: #d97706; }
-    #realtime.rt-err { background: var(--danger-bg); color: var(--danger); }
 
     /* Auth Card */
     #auth {
@@ -466,7 +443,7 @@
     .actions {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 4px;
       margin-top: 9px;
       padding-top: 7px;
@@ -504,7 +481,6 @@
     <header class="topbar">
       <div class="topbar-left">
         <h1>Kaban</h1>
-        <span id="realtime" role="status"></span>
       </div>
       <div class="topbar-right">
         <p id="identity"></p>
