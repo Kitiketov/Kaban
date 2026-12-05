@@ -29,6 +29,8 @@ using Xunit;
 
 namespace Kaban.Tests;
 
+[Trait("Category", "Integration")]
+[Trait("TestId", "INT-LEGACY-HTTP")]
 public sealed class TeamProjectEndpointTests : IDisposable
 {
     private const int ActorId = 7;

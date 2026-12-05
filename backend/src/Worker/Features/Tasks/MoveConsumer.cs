@@ -45,7 +45,7 @@ public sealed class TaskMoveConsumer(
 
         if (rankResult.TryPickT1(out var rankError, out var newRank))
         {
-            await context.RespondAsync(rankError);
+            await context.RespondAsync(rankError, rankError.GetType());
             return;
         }
 
@@ -56,6 +56,7 @@ public sealed class TaskMoveConsumer(
 
         var assignedUserId = await dbContext.UserTasks
             .Where(ut => ut.TaskId == task.Id)
+            .OrderBy(ut => ut.UserId)
             .Select(ut => (int?)ut.UserId)
             .FirstOrDefaultAsync(ct);
 

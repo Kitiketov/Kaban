@@ -6,14 +6,14 @@ namespace Kaban.Api.Features.Tasks.Application.Common;
 
 public static class TaskResponseExtensions
 {
-    public static void ThrowIfFailed(this Response<ITaskFailed> failed) => throw failed.Message switch
+    public static void ThrowIfFailed(this Response<ITaskFailed> failed)
     {
-        TaskNotFound e => new NotFoundException($"{e.Message} TaskId: {e.TaskId}"),
-        TaskColumnNotFound e => new NotFoundException($"{e.Message} ColumnId: {e.ColumnId} BoardId: {e.BoardId}"),
-        TaskUserNotFound e => new NotFoundException($"{e.Message} UserId: {e.UserId}"),
-        TaskNotInColumn e => new NotFoundException($"{e.Message}  TaskId: {e.TaskId} ColumnId: {e.ColumnId}"),
-        _ => new InvalidOperationException($"Незарегистрированная ошибка Worker")
-    };
+        var detail = failed.Message.Detail;
+        if (string.IsNullOrWhiteSpace(detail))
+            throw new InvalidOperationException("Worker вернул отказ без описания.");
+
+        throw new NotFoundException(detail);
+    }
 
     public static TaskSuccess EnsureSuccess(this Response<TaskSuccess, ITaskFailed> response)
     {

@@ -26,6 +26,8 @@ using UserEntity = Kaban.Worker.Features.Users.Domain.Users;
 
 namespace Kaban.Tests;
 
+[Trait("Category", "Integration")]
+[Trait("TestId", "INT-LEGACY-DB")]
 public sealed class TeamProjectDatabaseTests
 {
     [PostgresFact]

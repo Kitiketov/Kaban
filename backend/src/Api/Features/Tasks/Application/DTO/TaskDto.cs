@@ -18,7 +18,6 @@ public sealed record TaskDto(
     public static TaskDto FromSuccess(
         TaskSuccess taskSuccess,
         int? kanbanId = null,
-        int? userId = null,
         int[]? tagIds = null)
     {
         return new TaskDto(
@@ -28,7 +27,7 @@ public sealed record TaskDto(
             taskSuccess.Priority,
             taskSuccess.Deadline,
             kanbanId,
-            userId,
+            taskSuccess.UserId,
             taskSuccess.Rank,
             taskSuccess.ColumnId,
             tagIds
