@@ -31,11 +31,18 @@ public sealed class GetBoardConsumer(
             .Include(x => x.Tasks)
             .ToListAsync(ct);
 
+        var taskIds = columns.SelectMany(column => column.Tasks).Select(task => task.Id).ToArray();
+        var assignees = await db.UserTasks.AsNoTracking()
+            .Where(assignment => taskIds.Contains(assignment.TaskId))
+            .GroupBy(assignment => assignment.TaskId)
+            .Select(group => new { TaskId = group.Key, UserId = group.Min(assignment => assignment.UserId) })
+            .ToDictionaryAsync(assignment => assignment.TaskId, assignment => (int?)assignment.UserId, ct);
+
         var details = columns.Select(column => new BoardColumnDetails(
                 column.Id,
                 column.ColumnName,
                 column.BoardOrder,
-                [.. column.Tasks.Select(task => task.ToTaskSuccess())]))
+                [.. column.Tasks.Select(task => task.ToTaskSuccess(assignees.GetValueOrDefault(task.Id)))]))
             .ToList();
 
         await context.RespondAsync(new GetBoardSuccess(board.Id, board.ProjectId, board.Name, details));
