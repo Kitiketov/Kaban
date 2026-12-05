@@ -43,11 +43,17 @@ jobs:
         id: infrastructure
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          docker run --detach --rm --name kaban-checks-postgres -p 127.0.0.1::5432 \
+          docker run --detach --name kaban-checks-postgres -p 127.0.0.1::5432 \
             -e POSTGRES_PASSWORD=kaban_checks postgres:15
-          docker run --detach --rm --name kaban-checks-rabbitmq -p 127.0.0.1::5672 \
+          docker run --detach --name kaban-checks-rabbitmq -p 127.0.0.1::5672 \
             -e RABBITMQ_DEFAULT_USER=kaban_checks -e RABBITMQ_DEFAULT_PASS=kaban_checks rabbitmq:4-management-alpine
           for _ in {1..30}; do
+            for service in kaban-checks-postgres kaban-checks-rabbitmq; do
+              if [[ "$(docker inspect --format '{{.State.Running}}' "$service")" != true ]]; then
+                echo "::error::$service stopped before it became ready"
+                exit 1
+              fi
+            done
             if docker exec kaban-checks-postgres pg_isready -h 127.0.0.1 -U postgres &&
                docker exec kaban-checks-rabbitmq rabbitmq-diagnostics -q check_running; then
               postgres_port="$(docker port kaban-checks-postgres 5432/tcp | cut -d: -f2)"
@@ -60,9 +66,22 @@ jobs:
             fi
             sleep 2
           done
-          docker logs --tail 50 kaban-checks-postgres
-          docker logs --tail 50 kaban-checks-rabbitmq
+          echo "::error::PostgreSQL and RabbitMQ did not become ready in time"
           exit 1
+
+      - name: Collect test service startup diagnostics
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'failure' }}
+        run: |
+          for service in kaban-checks-postgres kaban-checks-rabbitmq; do
+            echo "::group::$service"
+            if docker container inspect "$service" >/dev/null 2>&1; then
+              docker inspect --format '{{json .State}}' "$service"
+              docker logs --timestamps --tail 100 "$service"
+            else
+              echo "Container was not created"
+            fi
+            echo "::endgroup::"
+          done
 
       - name: Integration Tests
         if: ${{ !cancelled() && steps.infrastructure.outcome == 'success' }}
@@ -118,7 +137,7 @@ jobs:
         run: |
           for service in kaban-checks-postgres kaban-checks-rabbitmq; do
             if docker container inspect "$service" >/dev/null 2>&1; then
-              docker stop "$service"
+              docker rm --force --volumes "$service"
             fi
           done
 
