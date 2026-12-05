@@ -54,8 +54,10 @@ jobs:
                 exit 1
               fi
             done
+            # Wait for the broker to create its cookie before invoking the Erlang CLI.
             if docker exec kaban-checks-postgres pg_isready -h 127.0.0.1 -U postgres &&
-               docker exec kaban-checks-rabbitmq rabbitmq-diagnostics -q check_running; then
+               docker exec --user rabbitmq kaban-checks-rabbitmq sh -c \
+                 'test -r "$HOME/.erlang.cookie" && rabbitmq-diagnostics -q check_running'; then
               postgres_port="$(docker port kaban-checks-postgres 5432/tcp | cut -d: -f2)"
               rabbit_port="$(docker port kaban-checks-rabbitmq 5672/tcp | cut -d: -f2)"
               {
