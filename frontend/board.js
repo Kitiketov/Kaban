@@ -773,6 +773,18 @@ async function moveCard(id, columnId, anchorId = null, after = false) {
   }
 }
 
+function addMoveButton(actions, symbol, label, move) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "icon-btn";
+  button.textContent = symbol;
+  button.setAttribute("aria-label", label);
+  button.dataset.locked = move ? "0" : "1";
+  button.disabled = loading || !move;
+  if (move) button.addEventListener("click", move);
+  actions.append(button);
+}
+
 function getAssigneeName(assigneeId) {
   if (!assigneeId) return null;
   const member = currentTeamDetails?.members?.find((m) => m.userId === assigneeId);
@@ -908,7 +920,7 @@ function render() {
     return;
   }
 
-  columns.forEach((column) => {
+  columns.forEach((column, columnIndex) => {
     const section = document.createElement("section");
     section.dataset.columnId = column.id;
     const columnCards = sortedTasks(column);
@@ -1020,7 +1032,7 @@ function render() {
     }
 
     const list = document.createElement("ol");
-    columnCards.forEach((card) => {
+    columnCards.forEach((card, index) => {
       const item = document.createElement("li");
       item.className = "card";
       item.dataset.cardId = card.id;
@@ -1075,6 +1087,20 @@ function render() {
 
         const actions = document.createElement("div");
         actions.className = "actions";
+        const moveGroup = document.createElement("div");
+        moveGroup.className = "actions-group";
+        const manageGroup = document.createElement("div");
+        manageGroup.className = "actions-group";
+
+        const previous = columnCards[index - 1];
+        const next = columnCards[index + 1];
+        const left = columns[columnIndex - 1];
+        const right = columns[columnIndex + 1];
+
+        addMoveButton(moveGroup, "←", "В колонку слева", left && (() => moveCard(card.id, left.id)));
+        addMoveButton(moveGroup, "↑", "Выше в колонке", previous && (() => moveCard(card.id, column.id, previous.id)));
+        addMoveButton(moveGroup, "↓", "Ниже в колонке", next && (() => moveCard(card.id, column.id, next.id, true)));
+        addMoveButton(moveGroup, "→", "В колонку справа", right && (() => moveCard(card.id, right.id)));
 
         const editBtn = document.createElement("button");
         editBtn.type = "button";
@@ -1111,7 +1137,8 @@ function render() {
           }
         });
 
-        actions.append(editBtn, deleteBtn);
+        manageGroup.append(editBtn, deleteBtn);
+        actions.append(moveGroup, manageGroup);
         item.append(actions);
       }
 
