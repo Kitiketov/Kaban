@@ -8,11 +8,11 @@ using MassTransit;
 
 namespace Kaban.Worker.Features.Tasks;
 
-public sealed class TaskCreateConsumer(
+public sealed class CreateTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
-    ILogger<TaskCreateConsumer> logger) : IConsumer<CreateTaskRequest>
+    ILogger<CreateTaskConsumer> logger) : IConsumer<CreateTaskRequest>
 {
     public async Task Consume(ConsumeContext<CreateTaskRequest> context)
     {

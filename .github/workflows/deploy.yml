@@ -31,6 +31,9 @@ jobs:
           - name: realtime
             context: .
             dockerfile: deploy/docker/Realtime.Dockerfile
+          - name: frontend
+            context: .
+            dockerfile: deploy/docker/Frontend.Dockerfile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,10 +86,18 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+
+      - name: Lint Helm chart
+        run: |
+          if command -v helm >/dev/null 2>&1; then
+            helm lint deploy/helm/kaban --set "image.tag=${GITHUB_SHA}"
+          fi
+
       - uses: ./.github/actions/setup-yc
         with:
           sa-key: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
           folder-id: ${{ secrets.YC_FOLDER_ID }}
+
       - id: up
         name: Start VM and wait for k3s
         env:
@@ -95,3 +106,80 @@ jobs:
           install -m 600 /dev/null "$RUNNER_TEMP/ssh-key"
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/ssh-key"
           SSH_KEY="$RUNNER_TEMP/ssh-key" deploy/vm/vm.sh up
+
+      - name: Deploy observability and Kaban Helm chart
+        env:
+          VM_IP: ${{ steps.up.outputs.ip }}
+          SSH_KEY: ${{ runner.temp }}/ssh-key
+          IMAGE_REGISTRY: ${{ env.REGISTRY }}
+          IMAGE_TAG: ${{ github.sha }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: |
+          REGISTRY_LOWER=${IMAGE_REGISTRY,,}
+          GRAFANA_PASS_B64=$(printf '%s' "${GRAFANA_ADMIN_PASSWORD:-}" | base64 -w0)
+          SSH_OPTS=(
+            -i "$SSH_KEY"
+            -o BatchMode=yes
+            -o StrictHostKeyChecking=accept-new
+            -o ConnectTimeout=10
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=4
+          )
+
+          tar -C deploy -czf - helm/kaban observability | ssh "${SSH_OPTS[@]}" "kaban-ci@${VM_IP}" \
+            'rm -rf /tmp/kaban-deploy && mkdir -p /tmp/kaban-deploy && tar -xzf - -C /tmp/kaban-deploy'
+
+          ssh "${SSH_OPTS[@]}" "kaban-ci@${VM_IP}" \
+            "VM_IP='$VM_IP' REGISTRY_LOWER='$REGISTRY_LOWER' IMAGE_TAG='$IMAGE_TAG' GRAFANA_PASS_B64='$GRAFANA_PASS_B64' bash -s" <<'EOF'
+          set -euo pipefail
+          export KUBECONFIG=/home/kaban-ci/.kube/config
+          trap 'rm -rf /tmp/kaban-deploy' EXIT
+
+          kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+          if ! kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+            GRAFANA_PASS=$(printf '%s' "$GRAFANA_PASS_B64" | base64 -d)
+            if [ -z "$GRAFANA_PASS" ]; then
+              GRAFANA_PASS=$(openssl rand -base64 18)
+            fi
+            kubectl -n monitoring create secret generic grafana-admin \
+              --from-literal=admin-user=admin \
+              --from-literal=admin-password="$GRAFANA_PASS"
+          fi
+
+          if ! GRAFANA_ROOT_URL="http://${VM_IP}/grafana/" bash /tmp/kaban-deploy/observability/install.sh; then
+            kubectl -n monitoring get pods,events --sort-by=.lastTimestamp | tail -n 30 || true
+            exit 1
+          fi
+
+          helm lint /tmp/kaban-deploy/helm/kaban --set "image.registry=$REGISTRY_LOWER" --set "image.tag=$IMAGE_TAG"
+          if ! helm upgrade --install kaban /tmp/kaban-deploy/helm/kaban \
+            --namespace default \
+            --wait \
+            --timeout 10m \
+            --set "image.registry=$REGISTRY_LOWER" \
+            --set "image.tag=$IMAGE_TAG"; then
+            kubectl get pods,jobs -o wide || true
+            kubectl get events --sort-by=.lastTimestamp | tail -n 30 || true
+            exit 1
+          fi
+          kubectl get pods,svc,ingress -o wide
+          kubectl -n monitoring get pods,svc -o wide
+          EOF
+
+      - name: Summary
+        env:
+          VM_IP: ${{ steps.up.outputs.ip }}
+        run: |
+          {
+            echo "Деплой завершён, коммит \`${GITHUB_SHA}\`"
+            echo
+            echo "- Frontend: http://${VM_IP}/"
+            echo "- Swagger UI: http://${VM_IP}/swagger"
+            echo "- API: http://${VM_IP}/api"
+            echo "- Grafana: http://${VM_IP}/grafana/"
+            echo "- Пароль Grafana (логин admin): \`kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ssh-key"
