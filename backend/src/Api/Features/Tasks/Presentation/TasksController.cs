@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Kaban.Api.Features.Tasks.Application.Create;
 using Kaban.Api.Features.Tasks.Application.Delete;
 using Kaban.Api.Features.Tasks.Application.DTO;
@@ -5,7 +6,6 @@ using Kaban.Api.Features.Tasks.Application.Move;
 using Kaban.Api.Features.Tasks.Application.Update;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
-using System.ComponentModel.DataAnnotations;
 
 namespace Kaban.Api.Features.Tasks.Presentation;
 
