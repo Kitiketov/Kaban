@@ -11,5 +11,8 @@ public sealed class MoveTaskCommandValidator : AbstractValidator<MoveTaskCommand
 
         RuleFor(x => x.ColumnId)
             .GreaterThan(0).WithMessage("Идентификатор колонки должен быть больше нуля.");
+
+        RuleFor(x => x.RequestId)
+            .GreaterThan(0).WithMessage("Idempotency-Key должен быть больше нуля.");
     }
 }

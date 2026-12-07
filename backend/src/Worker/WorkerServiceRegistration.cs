@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kaban.Worker.Common.Observability;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Features.Tasks;
@@ -76,6 +77,7 @@ public static class WorkerServiceRegistration
         services.AddScoped<TeamAccess>();
         services.AddScoped<BoardAccess>();
         services.AddScoped<TaskRankService>();
+        services.AddScoped<TaskOperationTracker>();
     }
 
     public static void AddWorkerDatabase(this IServiceCollection services, IConfiguration configuration)
@@ -103,6 +105,13 @@ public static class WorkerServiceRegistration
                     hostConfig.Password(password);
                 });
 
+                cfg.UseMessageRetry(retry =>
+                {
+                    retry.Intervals(Enumerable.Repeat(
+                        TimeSpan.FromMilliseconds(200), TaskOperationTracker.MaxRetryAttempts).ToArray());
+                    retry.Ignore<ArgumentException>();
+                    retry.Ignore<JsonException>();
+                });
                 cfg.UseConsumeFilter(typeof(WorkerConsumeObservabilityFilter<>), context);
                 cfg.ConfigureEndpoints(context);
             });

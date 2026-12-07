@@ -13,7 +13,7 @@ public class Handler(IRequestClient<MoveTaskRequest> requestClient)
     public async Task<TaskDto> Handle(MoveTaskCommand request, CancellationToken ct)
     {
         var moveTaskRequest =
-            new MoveTaskRequest(request.TaskId, request.ColumnId, request.PrevTaskId, request.NextTaskId);
+            new MoveTaskRequest(request.TaskId, request.ColumnId, request.PrevTaskId, request.NextTaskId, request.RequestId);
         var response = await requestClient.GetResponse<
             TaskSuccess,
             ITaskFailed>(moveTaskRequest, ct);

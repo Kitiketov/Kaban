@@ -1,7 +1,14 @@
-async function request(path, method = "GET", body, token) {
+function createRequestId() {
+  const value = new Uint32Array(1);
+  crypto.getRandomValues(value);
+  return (value[0] & 0x7fffffff) || 1;
+}
+
+async function request(path, method = "GET", body, token, requestId) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (requestId !== undefined) headers["Idempotency-Key"] = String(requestId);
   const response = await fetch(`/api${path}`, {
     method,
     headers,
@@ -21,6 +28,7 @@ async function request(path, method = "GET", body, token) {
     }
     const error = new Error(`${method} ${path}: ${detail}`);
     error.status = response.status;
+    error.requestId = requestId;
     throw error;
   }
   if (response.status !== 204 && response.headers.get("content-type")?.includes("json")) {
@@ -77,7 +85,7 @@ export const renameColumn = (columnId, name, token) =>
 export const deleteColumn = (columnId, token) =>
   request(`/columns/${columnId}`, "DELETE", undefined, token);
 
-export const createTask = (boardId, payload, token) =>
+export const createTask = (boardId, payload, token, requestId = createRequestId()) =>
   request(`/kanbans/${boardId}/tasks`, "POST", {
     name: payload.name,
     description: payload.description ?? null,
@@ -86,9 +94,9 @@ export const createTask = (boardId, payload, token) =>
     userId: payload.userId ?? null,
     columnId: Number(payload.columnId),
     tagIds: payload.tagIds ?? null,
-  }, token);
+  }, token, requestId);
 
-export const updateTask = (taskId, payload, token) =>
+export const updateTask = (taskId, payload, token, requestId = createRequestId()) =>
   request(`/tasks/${taskId}`, "PUT", {
     name: payload.name,
     description: payload.description ?? null,
@@ -97,13 +105,13 @@ export const updateTask = (taskId, payload, token) =>
     userId: payload.userId ?? null,
     columnId: Number(payload.columnId),
     tagIds: payload.tagIds ?? null,
-  }, token);
+  }, token, requestId);
 
-export const moveTask = (id, position, token) =>
-  request(`/tasks/${id}`, "PATCH", position, token);
+export const moveTask = (id, position, token, requestId = createRequestId()) =>
+  request(`/tasks/${id}`, "PATCH", position, token, requestId);
 
-export const deleteTask = (id, token) =>
-  request(`/tasks/${id}`, "DELETE", undefined, token);
+export const deleteTask = (id, token, requestId = createRequestId()) =>
+  request(`/tasks/${id}`, "DELETE", undefined, token, requestId);
 
 export async function getAccessibleBoard(id, token) {
   try {

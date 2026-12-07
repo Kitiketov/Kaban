@@ -8,4 +8,5 @@ public sealed record UpdateTaskRequest(
     DateTime? Deadline,
     int? UserId,
     int ColumnId,
-    int[]? TagIds);
+    int[]? TagIds,
+    int RequestId);

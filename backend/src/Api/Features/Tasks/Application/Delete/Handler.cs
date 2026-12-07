@@ -10,7 +10,7 @@ public class Handler(IRequestClient<DeleteTaskRequest> requestClient) : IRequest
 {
     public async Task Handle(DeleteTaskCommand request, CancellationToken ct)
     {
-        var deleteTaskRequest = new DeleteTaskRequest(request.TaskId);
+        var deleteTaskRequest = new DeleteTaskRequest(request.TaskId, request.RequestId);
         var response = await requestClient.GetResponse<DeleteTaskSuccess, ITaskFailed>(deleteTaskRequest, ct);
         if (response.Is(out Response<ITaskFailed>? failed))
             failed.ThrowIfFailed();

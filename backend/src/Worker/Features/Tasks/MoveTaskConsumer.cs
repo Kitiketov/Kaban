@@ -12,9 +12,32 @@ public sealed class MoveTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
+    TaskOperationTracker operationTracker,
     ILogger<MoveTaskConsumer> logger) : IConsumer<MoveTaskRequest>
 {
     public async Task Consume(ConsumeContext<MoveTaskRequest> context)
+    {
+        var claim = await operationTracker.AcquireAsync<TaskSuccess>(context.Message.RequestId, context.CancellationToken);
+        if (await context.RespondIfReplayedAsync(claim))
+            return;
+
+        try
+        {
+            await ProcessAsync(context, claim);
+        }
+        catch (Exception exception)
+        {
+            await operationTracker.MarkFailureAsync(
+                claim,
+                TaskOperationTracker.ShouldDeadLetter(exception, context.GetRetryAttempt()),
+                context.CancellationToken);
+            throw;
+        }
+    }
+
+    private async Task ProcessAsync(
+        ConsumeContext<MoveTaskRequest> context,
+        TaskOperationClaim<TaskSuccess> claim)
     {
         var ct = context.CancellationToken;
         var request = context.Message;
@@ -24,14 +47,18 @@ public sealed class MoveTaskConsumer(
         var task = await dbContext.Tasks.FindAsync([request.TaskId], ct);
         if (task is null)
         {
-            await context.RespondAsync(new TaskNotFound(request.TaskId));
+            var failure = new TaskNotFound(request.TaskId);
+            await operationTracker.RejectAsync(claim, null, failure, ct);
+            await context.RespondAsync(failure);
             return;
         }
 
         var boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
         if (boardId is null)
         {
-            await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
+            var failure = new TaskColumnNotFound(0, request.ColumnId);
+            await operationTracker.RejectAsync(claim, task.Id, failure, ct);
+            await context.RespondAsync(failure);
             return;
         }
 
@@ -45,6 +72,8 @@ public sealed class MoveTaskConsumer(
 
         if (rankResult.TryPickT1(out var rankError, out var newRank))
         {
+            await operationTracker.RejectAsync(claim, task.Id, rankError, ct);
+            await tx.CommitAsync(ct);
             await context.RespondAsync(rankError);
             return;
         }
@@ -60,12 +89,14 @@ public sealed class MoveTaskConsumer(
             .FirstOrDefaultAsync(ct);
 
         await dbContext.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
 
         logger.LogInformation("Moved task {TaskId} to rank {Rank} in column {ColumnId}",
             task.Id, task.TaskRank, task.BoardColumnId);
 
-        await context.RespondAsync(task.ToTaskSuccess(assignedUserId));
+        var success = task.ToTaskSuccess(assignedUserId);
+        await operationTracker.SucceedAsync(claim, task.Id, success, ct);
+        await tx.CommitAsync(ct);
+        await context.RespondAsync(success);
         await context.Publish(new BoardChanged(boardId.Value), ct);
     }
 }

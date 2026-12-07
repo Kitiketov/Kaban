@@ -82,6 +82,19 @@ Client: HTTP-ответ с данными Worker (включая TaskId)
 
 ## Тайм-аут, ошибки и повторное выполнение
 
+### Состояние Task-операций
+
+Изменяющие Task-запросы передают целочисленный `Idempotency-Key` через HTTP и `RequestId` в Contracts. Ключ глобально
+уникален для запросов Tasks; клиент повторяет запрос с тем же значением. Worker хранит одну запись в `worker_operations`: автоинкрементный `operation_id`, уникальный
+`request_id`, nullable `task_id`, `status`, `attempts`, `last_updated`, `lease_token`, `lease_until` и JSONB-ответ.
+Состояние операции и изменение задачи фиксируются одной PostgreSQL-транзакцией. Повтор завершённой операции получает
+сохранённый ответ.
+
+Worker арендует операцию на две минуты с новым UUID `lease_token`; обновить запись может только владелец актуального
+токена. При техническом исключении lease освобождается перед retry; после двух retry операция помечается
+`DeadLettered`, а MassTransit переносит сообщение в `<endpoint>_error`. `ArgumentException` и `JsonException` идут туда
+без retry. Ожидаемые бизнес-отказы остаются обычным ответом Worker и не запускают retry.
+
 - Выбери конечный **настраиваемый** request timeout (dev-пример 30 сек; это пример, не текущая конфигурация) и передавай
   HTTP `CancellationToken`. Убедись, что timeout API/прокси согласован с бюджетом операции.
 - `RequestTimeoutException`: API не получил Worker response вовремя. Возвращай документированную ошибку ожидания с
