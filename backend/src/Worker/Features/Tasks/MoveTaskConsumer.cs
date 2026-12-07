@@ -8,11 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kaban.Worker.Features.Tasks;
 
-public sealed class TaskMoveConsumer(
+public sealed class MoveTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
-    ILogger<TaskMoveConsumer> logger) : IConsumer<MoveTaskRequest>
+    ILogger<MoveTaskConsumer> logger) : IConsumer<MoveTaskRequest>
 {
     public async Task Consume(ConsumeContext<MoveTaskRequest> context)
     {

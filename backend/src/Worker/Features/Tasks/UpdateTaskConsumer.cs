@@ -1,4 +1,5 @@
-﻿using Contracts.Features.Tasks.Common;
+﻿using Contracts.Features.Boards;
+using Contracts.Features.Tasks.Common;
 using Contracts.Features.Tasks.Update;
 using Kaban.Worker.Features.Boards;
 using Kaban.Worker.Features.Tasks.Domain;
@@ -8,11 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Kaban.Worker.Features.Tasks;
 
-public sealed class TasksUpdateConsumer(
+public sealed class UpdateTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
-    ILogger<TasksUpdateConsumer> logger) : IConsumer<UpdateTaskRequest>
+    ILogger<UpdateTaskConsumer> logger) : IConsumer<UpdateTaskRequest>
 {
     public async Task Consume(ConsumeContext<UpdateTaskRequest> context)
     {
@@ -29,25 +30,12 @@ public sealed class TasksUpdateConsumer(
         }
 
         var isColumnChanged = task.BoardColumnId != request.ColumnId;
-        int? boardId = null;
+        var boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
 
-        if (isColumnChanged)
+        if (boardId is null)
         {
-            boardId = await boardAccess.GetCommonBoardIdAsync(task.BoardColumnId, request.ColumnId, ct);
-            if (boardId is null)
-            {
-                await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
-                return;
-            }
-        }
-        else if (request.UserId.HasValue)
-        {
-            boardId = await boardAccess.GetBoardIdByColumnAsync(request.ColumnId, ct);
-            if (boardId is null)
-            {
-                await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
-                return;
-            }
+            await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
+            return;
         }
 
         if (request.UserId.HasValue)
@@ -108,5 +96,6 @@ public sealed class TasksUpdateConsumer(
         logger.LogInformation("Updated task '{TaskId}'", task.Id);
 
         await context.RespondAsync(task.ToTaskSuccess(request.UserId));
+        await context.Publish(new BoardChanged(boardId.Value), ct);
     }
 }

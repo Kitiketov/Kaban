@@ -52,8 +52,8 @@ public sealed class TaskConsumerTests : IAsyncLifetime
         {
             await _database.InitializeAsync();
             await SeedBoard();
-            _provider = WorkerHarness.Build(_database, typeof(TaskCreateConsumer), typeof(TasksUpdateConsumer),
-                typeof(TaskMoveConsumer), typeof(TaskDeleteConsumer), typeof(AddBoardColumnConsumer),
+            _provider = WorkerHarness.Build(_database, typeof(CreateTaskConsumer), typeof(UpdateTaskConsumer),
+                typeof(MoveTaskConsumer), typeof(DeleteTaskConsumer), typeof(AddBoardColumnConsumer),
                 typeof(CreateBoardConsumer), typeof(GetBoardConsumer), typeof(RenameBoardConsumer),
                 typeof(RenameBoardColumnConsumer), typeof(DeleteBoardConsumer), typeof(DeleteBoardColumnConsumer));
             _harness = _provider.GetRequiredService<ITestHarness>();
