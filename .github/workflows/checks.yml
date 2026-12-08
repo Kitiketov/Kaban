@@ -16,6 +16,7 @@ defaults:
 jobs:
   build-and-test :
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,13 +27,121 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore
+        run: |
+          dotnet restore
+          dotnet tool restore --tool-manifest ../dotnet-tools.json
 
       - name: Build
+        id: build
         run: dotnet build --no-restore
 
-      - name: Test
-        run: dotnet test --no-build
+      - name: Unit Tests
+        shell: pwsh
+        run: ./tests/Invoke-Tests.ps1 -Category Unit -Coverage -RequireInfrastructure
+
+      - name: Start isolated PostgreSQL and RabbitMQ
+        id: infrastructure
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          docker run --detach --name kaban-checks-postgres -p 127.0.0.1::5432 \
+            -e POSTGRES_PASSWORD=kaban_checks postgres:15
+          docker run --detach --name kaban-checks-rabbitmq -p 127.0.0.1::5672 \
+            -e RABBITMQ_DEFAULT_USER=kaban_checks -e RABBITMQ_DEFAULT_PASS=kaban_checks rabbitmq:4-management-alpine
+          for _ in {1..30}; do
+            for service in kaban-checks-postgres kaban-checks-rabbitmq; do
+              if [[ "$(docker inspect --format '{{.State.Running}}' "$service")" != true ]]; then
+                echo "::error::$service stopped before it became ready"
+                exit 1
+              fi
+            done
+            # Wait for the broker to create its cookie before invoking the Erlang CLI.
+            if docker exec kaban-checks-postgres pg_isready -h 127.0.0.1 -U postgres &&
+               docker exec --user rabbitmq kaban-checks-rabbitmq sh -c \
+                 'test -r "$HOME/.erlang.cookie" && rabbitmq-diagnostics -q check_running'; then
+              postgres_port="$(docker port kaban-checks-postgres 5432/tcp | cut -d: -f2)"
+              rabbit_port="$(docker port kaban-checks-rabbitmq 5672/tcp | cut -d: -f2)"
+              {
+                echo "KABAN_TEST_POSTGRES=Host=127.0.0.1;Port=$postgres_port;Database=postgres;Username=postgres;Password=kaban_checks"
+                echo "KABAN_TEST_RABBITMQ=amqp://kaban_checks:kaban_checks@127.0.0.1:$rabbit_port/"
+              } >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::PostgreSQL and RabbitMQ did not become ready in time"
+          exit 1
+
+      - name: Collect test service startup diagnostics
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'failure' }}
+        run: |
+          for service in kaban-checks-postgres kaban-checks-rabbitmq; do
+            echo "::group::$service"
+            if docker container inspect "$service" >/dev/null 2>&1; then
+              docker inspect --format '{{json .State}}' "$service"
+              docker logs --timestamps --tail 100 "$service"
+            else
+              echo "Container was not created"
+            fi
+            echo "::endgroup::"
+          done
+
+      - name: Integration Tests
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'success' }}
+        shell: pwsh
+        run: ./tests/Invoke-Tests.ps1 -Category Integration -Coverage -MergeFrom Unit -RequireInfrastructure
+
+      - name: System Tests
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'success' }}
+        shell: pwsh
+        run: ./tests/Invoke-Tests.ps1 -Category System -Coverage -MergeFrom Integration -RequireInfrastructure
+
+      - name: Coverage Merge
+        id: merge
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          foreach ($category in 'Unit', 'Integration', 'System') {
+            if (!(Test-Path "../artifacts/testing/$category/coverage.json" -PathType Leaf)) {
+              throw "Coverage contribution missing for $category."
+            }
+          }
+          # Coverlet merged each category using its JSON branch identities.
+          Copy-Item ../artifacts/testing/System/coverage.cobertura.xml ../artifacts/testing/coverage.cobertura.xml
+
+      - name: Coverage Quality Gate
+        if: ${{ !cancelled() && steps.infrastructure.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          ./tests/Verify-Coverage.ps1 -Report ../artifacts/testing/coverage.cobertura.xml `
+            -Summary ../artifacts/testing/coverage-summary.md
+
+      - name: Report Generation
+        if: ${{ !cancelled() && steps.merge.outcome == 'success' }}
+        run: |
+          dotnet tool run reportgenerator -- \
+            "-reports:../artifacts/testing/coverage.cobertura.xml" \
+            "-targetdir:../artifacts/testing/html" "-reporttypes:Html;TextSummary"
+
+      - name: Artifact Upload
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-test-results
+          path: |
+            artifacts/testing/**/*.trx
+            artifacts/testing/**/*.cobertura.xml
+            artifacts/testing/coverage-summary.md
+            artifacts/testing/html/
+          if-no-files-found: error
+
+      - name: Stop test services
+        if: always()
+        run: |
+          for service in kaban-checks-postgres kaban-checks-rabbitmq; do
+            if docker container inspect "$service" >/dev/null 2>&1; then
+              docker rm --force --volumes "$service"
+            fi
+          done
 
   lint :
     runs-on: ubuntu-24.04
@@ -45,6 +154,5 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Check formatting
+      - name: Formatting Check
         run: dotnet format --verify-no-changes
-    

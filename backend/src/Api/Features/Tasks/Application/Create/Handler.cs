@@ -27,6 +27,6 @@ public sealed class CreateTaskHandler(IRequestClient<CreateTaskRequest> requestC
             TaskSuccess,
             ITaskFailed>(createTaskEvent, ct);
 
-        return TaskDto.FromSuccess(response.EnsureSuccess(), command.KanbanId, command.UserId);
+        return TaskDto.FromSuccess(response.EnsureSuccess(), command.KanbanId);
     }
 }

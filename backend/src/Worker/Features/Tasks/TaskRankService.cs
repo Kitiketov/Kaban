@@ -43,7 +43,7 @@ public sealed class TaskRankService(KabanDatabaseContext db)
                 return new TaskNotFound(prevTaskId.Value);
 
             if (prev.BoardColumnId != targetColumnId)
-                return new TaskNotInColumn(prev.BoardColumnId, targetColumnId);
+                return new TaskNotInColumn(prevTaskId.Value, targetColumnId);
 
             prevRank = prev.TaskRank;
         }
@@ -59,7 +59,7 @@ public sealed class TaskRankService(KabanDatabaseContext db)
             return new TaskNotFound(nextTaskId.Value);
 
         if (next.BoardColumnId != targetColumnId)
-            return new TaskNotInColumn(next.BoardColumnId, targetColumnId);
+            return new TaskNotInColumn(nextTaskId.Value, targetColumnId);
 
         nextRank = next.TaskRank;
 

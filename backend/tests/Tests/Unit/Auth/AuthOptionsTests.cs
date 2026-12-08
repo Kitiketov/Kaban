@@ -5,6 +5,8 @@ using Xunit;
 
 namespace Kaban.Tests;
 
+[Trait("Category", "Unit")]
+[Trait("TestId", "UNIT-LEGACY-AUTH")]
 public sealed class AuthOptionsTests
 {
     [Theory]
