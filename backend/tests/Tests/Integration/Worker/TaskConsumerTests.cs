@@ -110,6 +110,50 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    [Trait("TestId", "INT-TASK-005")]
+    public async Task SuccessfulCreateRequestReplayReturnsTheStoredResult()
+    {
+        var request = CreateRequest("Replay", _source);
+        var first = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+        var replay = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+
+        Assert.Equal(first, replay);
+        await using var db = _database.OpenContext();
+        Assert.Single(await db.Tasks.ToListAsync());
+        Assert.Single(_harness.Published.Select<BoardChanged>());
+    }
+
+    [PostgresFact]
+    [Trait("TestId", "INT-TASK-006")]
+    public async Task RejectedRequestsReplayEachTypedFailure()
+    {
+        var neighbor = await Create("Neighbor", _source);
+        var moving = await Create("Moving", _target);
+
+        await AssertReplaysFailure<CreateTaskRequest, TaskColumnNotFound>(
+            CreateRequest("Wrong column", _foreignColumn));
+        await AssertReplaysFailure<CreateTaskRequest, TaskUserNotFound>(
+            CreateRequest("Wrong assignee", _source, _outsider));
+        await AssertReplaysFailure<UpdateTaskRequest, TaskNotFound>(
+            new(int.MaxValue, "Missing", null, 2, null, null, _source, null, NextRequestId()));
+        await AssertReplaysFailure<MoveTaskRequest, TaskNotInColumn>(
+            new(moving.Id, _target, neighbor.Id, null, NextRequestId()));
+    }
+
+    [PostgresFact]
+    [Trait("TestId", "INT-TASK-007")]
+    public async Task ReusingRequestIdForAnotherOperationFaults()
+    {
+        var request = CreateRequest("Original operation", _source);
+        var created = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+
+        await Assert.ThrowsAsync<RequestFaultException>(() =>
+            Request<DeleteTaskRequest, DeleteTaskSuccess>(new(created.Id, request.RequestId)));
+
+        Assert.Equal(created.Id, (await ReadTask(created.Id)).Id);
+    }
+
+    [PostgresFact]
     [Trait("TestId", "INT-TASK-003")]
     public async Task UpdateRejectsMissingTasksForeignColumnsAndIneligibleAssignees()
     {
@@ -399,6 +443,14 @@ public sealed class TaskConsumerTests : IAsyncLifetime
             .GetResponse<TaskSuccess, TFailure>(request, timeout: RequestTimeout.After(s: 10));
         Assert.True(result.Is(out Response<TFailure>? rejected));
         return rejected.Message;
+    }
+
+    private async Task AssertReplaysFailure<TRequest, TFailure>(TRequest request)
+        where TRequest : class where TFailure : class, ITaskFailed
+    {
+        var first = await Reject<TRequest, TFailure>(request);
+        var replay = await Reject<TRequest, TFailure>(request);
+        Assert.Equal(first, replay);
     }
 
     private async Task<int[]> Assignees(int taskId)

@@ -224,7 +224,7 @@ public static class TaskOperationResponseExtensions
         if (claim.Success is not null)
             await context.RespondAsync(claim.Success);
         else if (claim.Failure is not null)
-            await context.RespondAsync(claim.Failure);
+            await context.RespondAsync(claim.Failure, claim.Failure.GetType());
 
         return true;
     }
