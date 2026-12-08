@@ -52,11 +52,12 @@ public sealed class TaskBehaviorTests
         var reply = new TaskCompletionSource<Response<TaskSuccess, ITaskFailed>>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cancel = new CancellationTokenSource();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var command = new CreateTaskCommand("Draft", "Scope", 3, null, 7, 9, 2, [1]);
+        var command = new CreateTaskCommand("Draft", "Scope", 3, null, 7, 9, 2, [1], 42);
         client.Setup(x => x.GetResponse<TaskSuccess, ITaskFailed>(
                 It.Is<CreateTaskRequest>(r => r.Name == "Draft" && r.Description == "Scope" && r.Priority == 3 &&
                                               r.KanbanId == 7 && r.UserId == 9 && r.ColumnId == 2 &&
-                                              r.TagIds!.SequenceEqual(new[] { 1 })), cancel.Token, It.IsAny<RequestTimeout>()))
+                                              r.TagIds!.SequenceEqual(new[] { 1 }) && r.RequestId == 42),
+                cancel.Token, It.IsAny<RequestTimeout>()))
             .Returns(reply.Task);
         var pending = new CreateTaskHandler(client.Object).Handle(command, cancel.Token);
         Assert.False(pending.IsCompleted);
@@ -82,7 +83,7 @@ public sealed class TaskBehaviorTests
             .Returns(() => pendingReply.Task.WaitAsync(cancellation.Token));
 
         var result = new CreateTaskHandler(client.Object)
-            .Handle(new CreateTaskCommand("Draft", null, 0, null, 1, null, 1, null), cancellation.Token);
+            .Handle(new CreateTaskCommand("Draft", null, 0, null, 1, null, 1, null, 43), cancellation.Token);
         await cancellation.CancelAsync();
         var exception = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => result);
         Assert.Equal(cancellation.Token, exception.CancellationToken);

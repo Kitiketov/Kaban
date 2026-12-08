@@ -20,7 +20,8 @@ public class Handler(IRequestClient<UpdateTaskRequest> requestClient)
             command.Deadline,
             command.UserId,
             command.ColumnId,
-            command.TagIds
+            command.TagIds,
+            command.RequestId
         );
         var response = await requestClient.GetResponse<
             TaskSuccess,

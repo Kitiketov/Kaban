@@ -20,7 +20,8 @@ public sealed class CreateTaskHandler(IRequestClient<CreateTaskRequest> requestC
             command.KanbanId,
             command.UserId,
             command.ColumnId,
-            command.TagIds
+            command.TagIds,
+            command.RequestId
         );
 
         var response = await requestClient.GetResponse<

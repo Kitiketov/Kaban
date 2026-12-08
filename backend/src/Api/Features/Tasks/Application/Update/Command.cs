@@ -12,4 +12,5 @@ public sealed record UpdateTaskCommand(
     DateTime? Deadline,
     int? UserId,
     int ColumnId,
-    int[]? TagIds) : IRequest<TaskDto>, ITaskPayload;
+    int[]? TagIds,
+    int RequestId) : IRequest<TaskDto>, ITaskPayload;

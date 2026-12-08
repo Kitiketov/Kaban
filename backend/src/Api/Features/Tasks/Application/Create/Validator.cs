@@ -12,5 +12,8 @@ public sealed class CreateTaskCommandValidator : AbstractValidator<CreateTaskCom
 
         RuleFor(x => x.KanbanId)
             .GreaterThan(0).WithMessage("Идентификатор доски должен быть больше нуля.");
+
+        RuleFor(x => x.RequestId)
+            .GreaterThan(0).WithMessage("Idempotency-Key должен быть больше нуля.");
     }
 }

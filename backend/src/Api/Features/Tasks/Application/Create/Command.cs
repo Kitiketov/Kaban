@@ -12,5 +12,6 @@ public sealed record CreateTaskCommand(
     int KanbanId,
     int? UserId,
     int ColumnId,
-    int[]? TagIds)
+    int[]? TagIds,
+    int RequestId)
     : IRequest<TaskDto>, ITaskPayload;

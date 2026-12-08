@@ -20,6 +20,7 @@ namespace Kaban.Tests.System.GoldenPaths;
 public sealed class ApplicationGoldenPaths : IAsyncLifetime
 {
     private const string Password = "Only-for-local-tests-63!";
+    private static int _requestId;
     private readonly KabanSystem _system = new();
 
     public Task InitializeAsync() => _system.InitializeAsync();
@@ -180,7 +181,7 @@ public sealed class ApplicationGoldenPaths : IAsyncLifetime
         Assert.Equal(task.Id, updated.Id);
         var persisted = Assert.Single(Column(await Board(owner, board.Id), column.Id).Tasks);
         Assert.Equal(("Review", "Check scope", 4), (persisted.Name, persisted.Description, persisted.Priority));
-        using var deleted = await owner.DeleteAsync($"/api/tasks/{task.Id}");
+        using var deleted = await SendRaw(owner, HttpMethod.Delete, $"/api/tasks/{task.Id}");
         Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
         Assert.Empty(Column(await Board(owner, board.Id), column.Id).Tasks);
     }
@@ -319,8 +320,8 @@ public sealed class ApplicationGoldenPaths : IAsyncLifetime
         var column = await AddColumn(owner, board.Id, "To do");
         var task = await CreateTask(owner, board.Id, column.Id, "Keep position");
 
-        using var missing = await owner.DeleteAsync($"/api/tasks/{int.MaxValue}");
-        using var missingNeighbour = await owner.PatchAsJsonAsync($"/api/tasks/{task.Id}",
+        using var missing = await SendRaw(owner, HttpMethod.Delete, $"/api/tasks/{int.MaxValue}");
+        using var missingNeighbour = await SendRaw(owner, HttpMethod.Patch, $"/api/tasks/{task.Id}",
             new { ColumnId = column.Id, PrevTaskId = int.MaxValue });
 
         foreach (var response in new[] { missing, missingNeighbour })
@@ -398,12 +399,29 @@ public sealed class ApplicationGoldenPaths : IAsyncLifetime
     private static async Task<T> Send<T>(HttpClient client, HttpMethod method, string path, object? body = null,
         HttpStatusCode expected = HttpStatusCode.OK)
     {
-        using var request = new HttpRequestMessage(method, path);
-        if (body is not null)
-            request.Content = JsonContent.Create(body);
-        using var response = await client.SendAsync(request);
+        using var response = await SendRaw(client, method, path, body);
         Assert.True(response.StatusCode == expected,
             $"{method} {path}: expected {expected}, received {response.StatusCode}.");
         return Assert.IsType<T>(await response.Content.ReadFromJsonAsync<T>());
     }
+
+    private static async Task<HttpResponseMessage> SendRaw(HttpClient client, HttpMethod method, string path,
+        object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (body is not null)
+            request.Content = JsonContent.Create(body);
+
+        if (IsTaskMutation(method, path))
+            request.Headers.Add("Idempotency-Key", Interlocked.Increment(ref _requestId).ToString());
+
+        return await client.SendAsync(request);
+    }
+
+    private static bool IsTaskMutation(HttpMethod method, string path) =>
+        (method == HttpMethod.Post &&
+         path.StartsWith("/api/kanbans/", StringComparison.Ordinal) &&
+         path.EndsWith("/tasks", StringComparison.Ordinal))
+        || (path.StartsWith("/api/tasks/", StringComparison.Ordinal) &&
+            (method == HttpMethod.Put || method == HttpMethod.Patch || method == HttpMethod.Delete));
 }

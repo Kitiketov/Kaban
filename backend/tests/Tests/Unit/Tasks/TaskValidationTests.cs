@@ -10,7 +10,7 @@ namespace Kaban.Tests.Unit.Tasks;
 [Trait("TestId", "UNIT-TASK-001")]
 public sealed class TaskValidationTests
 {
-    private static readonly CreateTaskCommand Valid = new("A", null, 2, null, 1, null, 1, null);
+    private static readonly CreateTaskCommand Valid = new("A", null, 2, null, 1, null, 1, null, 1);
     private readonly CreateTaskCommandValidator _validator = new();
 
     [Theory]
@@ -94,9 +94,9 @@ public sealed class TaskValidationTests
     [InlineData(-1)]
     public void TaskMutationsRequirePositiveTargetIdentifier(int id)
     {
-        var update = new UpdateTaskCommandValidator().Validate(new UpdateTaskCommand(id, "A", null, 2, null, null, 1, null));
-        var move = new MoveTaskCommandValidator().Validate(new MoveTaskCommand(id, 1, null, null));
-        var delete = new DeleteTaskCommandValidator().Validate(new DeleteTaskCommand(id));
+        var update = new UpdateTaskCommandValidator().Validate(new UpdateTaskCommand(id, "A", null, 2, null, null, 1, null, 1));
+        var move = new MoveTaskCommandValidator().Validate(new MoveTaskCommand(id, 1, null, null, 1));
+        var delete = new DeleteTaskCommandValidator().Validate(new DeleteTaskCommand(id, 1));
         Assert.Equal("TaskId", Assert.Single(update.Errors).PropertyName);
         Assert.Equal("TaskId", Assert.Single(move.Errors).PropertyName);
         Assert.Equal("TaskId", Assert.Single(delete.Errors).PropertyName);

@@ -20,6 +20,7 @@ public class KabanDatabaseContext(DbContextOptions<KabanDatabaseContext> options
     public DbSet<Teams> Teams => Set<Teams>();
     public DbSet<Roles> Roles => Set<Roles>();
     public DbSet<TaskTags> TaskTags => Set<TaskTags>();
+    public DbSet<WorkerOperation> WorkerOperations => Set<WorkerOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -45,6 +45,7 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     private int _owner;
     private int _member;
     private int _outsider;
+    private int _nextRequestId;
 
     public async Task InitializeAsync()
     {
@@ -109,20 +110,64 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    [Trait("TestId", "INT-TASK-005")]
+    public async Task SuccessfulCreateRequestReplayReturnsTheStoredResult()
+    {
+        var request = CreateRequest("Replay", _source);
+        var first = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+        var replay = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+
+        Assert.Equal(first, replay);
+        await using var db = _database.OpenContext();
+        Assert.Single(await db.Tasks.ToListAsync());
+        Assert.Single(_harness.Published.Select<BoardChanged>());
+    }
+
+    [PostgresFact]
+    [Trait("TestId", "INT-TASK-006")]
+    public async Task RejectedRequestsReplayEachTypedFailure()
+    {
+        var neighbor = await Create("Neighbor", _source);
+        var moving = await Create("Moving", _target);
+
+        await AssertReplaysFailure<CreateTaskRequest, TaskColumnNotFound>(
+            CreateRequest("Wrong column", _foreignColumn));
+        await AssertReplaysFailure<CreateTaskRequest, TaskUserNotFound>(
+            CreateRequest("Wrong assignee", _source, _outsider));
+        await AssertReplaysFailure<UpdateTaskRequest, TaskNotFound>(
+            new(int.MaxValue, "Missing", null, 2, null, null, _source, null, NextRequestId()));
+        await AssertReplaysFailure<MoveTaskRequest, TaskNotInColumn>(
+            new(moving.Id, _target, neighbor.Id, null, NextRequestId()));
+    }
+
+    [PostgresFact]
+    [Trait("TestId", "INT-TASK-007")]
+    public async Task ReusingRequestIdForAnotherOperationFaults()
+    {
+        var request = CreateRequest("Original operation", _source);
+        var created = Success(await Send<CreateTaskRequest, TaskSuccess>(request));
+
+        await Assert.ThrowsAsync<RequestFaultException>(() =>
+            Request<DeleteTaskRequest, DeleteTaskSuccess>(new(created.Id, request.RequestId)));
+
+        Assert.Equal(created.Id, (await ReadTask(created.Id)).Id);
+    }
+
+    [PostgresFact]
     [Trait("TestId", "INT-TASK-003")]
     public async Task UpdateRejectsMissingTasksForeignColumnsAndIneligibleAssignees()
     {
         var task = await Create("Original", _source, _owner);
         var missing = await Reject<UpdateTaskRequest, TaskNotFound>(
-            new UpdateTaskRequest(int.MaxValue, "Missing", null, 2, null, null, _source, null));
+            new UpdateTaskRequest(int.MaxValue, "Missing", null, 2, null, null, _source, null, NextRequestId()));
         Assert.Equal(int.MaxValue, missing.TaskId);
 
         var foreign = await Reject<UpdateTaskRequest, TaskColumnNotFound>(
-            new UpdateTaskRequest(task.Id, "Changed", null, 1, null, null, _foreignColumn, null));
+            new UpdateTaskRequest(task.Id, "Changed", null, 1, null, null, _foreignColumn, null, NextRequestId()));
         Assert.Equal(_foreignColumn, foreign.ColumnId);
 
         var outsider = await Reject<UpdateTaskRequest, TaskUserNotFound>(
-            new UpdateTaskRequest(task.Id, "Changed", null, 1, null, _outsider, _source, null));
+            new UpdateTaskRequest(task.Id, "Changed", null, 1, null, _outsider, _source, null, NextRequestId()));
         Assert.Equal(_outsider, outsider.UserId);
         var persisted = await ReadTask(task.Id);
         Assert.Equal(("Original", _source), (persisted.Name, persisted.ColumnId));
@@ -158,10 +203,12 @@ public sealed class TaskConsumerTests : IAsyncLifetime
         var last = await Create("Last", _source);
         var moving = await Create("Moving", _target);
 
-        var before = Success(await Send<MoveTaskRequest, TaskSuccess>(new(moving.Id, _source, null, first.Id)));
+        var before = Success(await Send<MoveTaskRequest, TaskSuccess>(
+            new(moving.Id, _source, null, first.Id, NextRequestId())));
         Assert.True(StringComparer.Ordinal.Compare(before.Rank, first.Rank) < 0);
         Assert.Equal(_source, before.ColumnId);
-        var after = Success(await Send<MoveTaskRequest, TaskSuccess>(new(moving.Id, _source, last.Id, null)));
+        var after = Success(await Send<MoveTaskRequest, TaskSuccess>(
+            new(moving.Id, _source, last.Id, null, NextRequestId())));
         Assert.True(StringComparer.Ordinal.Compare(last.Rank, after.Rank) < 0);
         Assert.Equal(after.Rank, (await ReadTask(moving.Id)).Rank);
     }
@@ -171,11 +218,14 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     public async Task RejectedMovesPreserveTheOriginalColumnAndRank()
     {
         var task = await Create("Moving", _source);
-        Assert.Equal(int.MaxValue, (await Reject<MoveTaskRequest, TaskNotFound>(new(int.MaxValue, _source, null, null))).TaskId);
+        Assert.Equal(int.MaxValue, (await Reject<MoveTaskRequest, TaskNotFound>(
+            new(int.MaxValue, _source, null, null, NextRequestId()))).TaskId);
         Assert.Equal(_foreignColumn,
-            (await Reject<MoveTaskRequest, TaskColumnNotFound>(new(task.Id, _foreignColumn, null, null))).ColumnId);
+            (await Reject<MoveTaskRequest, TaskColumnNotFound>(
+                new(task.Id, _foreignColumn, null, null, NextRequestId()))).ColumnId);
         Assert.Equal(int.MaxValue,
-            (await Reject<MoveTaskRequest, TaskColumnNotFound>(new(task.Id, int.MaxValue, null, null))).ColumnId);
+            (await Reject<MoveTaskRequest, TaskColumnNotFound>(
+                new(task.Id, int.MaxValue, null, null, NextRequestId()))).ColumnId);
         var persisted = await ReadTask(task.Id);
         Assert.Equal((_source, task.Rank), (persisted.ColumnId, persisted.Rank));
     }
@@ -209,7 +259,8 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     {
         var task = await Create("Moving", _source);
         var response = await _harness.GetRequestClient<MoveTaskRequest>().GetResponse<TaskSuccess, TaskNotFound>(
-            new MoveTaskRequest(task.Id, _source, int.MaxValue, null), timeout: RequestTimeout.After(s: 10));
+            new MoveTaskRequest(task.Id, _source, int.MaxValue, null, NextRequestId()),
+            timeout: RequestTimeout.After(s: 10));
 
         var persisted = await ReadTask(task.Id);
         Assert.Equal((_source, task.Rank), (persisted.ColumnId, persisted.Rank));
@@ -222,13 +273,14 @@ public sealed class TaskConsumerTests : IAsyncLifetime
     public async Task DeleteCascadesTheAssigneeLinkAndSecondDeleteReturnsNotFound()
     {
         var task = await Create("Temporary task", _source, _owner);
-        var result = await Send<DeleteTaskRequest, DeleteTaskSuccess>(new(task.Id));
+        var result = await Send<DeleteTaskRequest, DeleteTaskSuccess>(new(task.Id, NextRequestId()));
         Assert.True(result.Is(out Response<DeleteTaskSuccess>? deleted));
         Assert.Equal(task.Id, deleted.Message.TaskId);
         Assert.Empty(await Assignees(task.Id));
 
         var again = await _harness.GetRequestClient<DeleteTaskRequest>()
-            .GetResponse<DeleteTaskSuccess, TaskNotFound>(new DeleteTaskRequest(task.Id), timeout: RequestTimeout.After(s: 10));
+            .GetResponse<DeleteTaskSuccess, TaskNotFound>(
+                new DeleteTaskRequest(task.Id, NextRequestId()), timeout: RequestTimeout.After(s: 10));
         Assert.True(again.Is(out Response<TaskNotFound>? failure));
         Assert.Equal(task.Id, failure.Message.TaskId);
     }
@@ -358,14 +410,17 @@ public sealed class TaskConsumerTests : IAsyncLifetime
         HashedPassword = "unused-in-worker-tests"
     };
 
+    private int NextRequestId() => Interlocked.Increment(ref _nextRequestId);
+
     private CreateTaskRequest CreateRequest(string name, int columnId, int? userId = null) =>
-        new(name, null, 2, null, _board, userId, columnId, null);
+        new(name, null, 2, null, _board, userId, columnId, null, NextRequestId());
 
     private async Task<TaskSuccess> Create(string name, int columnId, int? userId = null) =>
         Success(await Send<CreateTaskRequest, TaskSuccess>(CreateRequest(name, columnId, userId)));
 
     private async Task<TaskSuccess> Update(TaskSuccess task, int columnId, int? userId) =>
-        Success(await Send<UpdateTaskRequest, TaskSuccess>(new(task.Id, task.Name, null, 2, null, userId, columnId, null)));
+        Success(await Send<UpdateTaskRequest, TaskSuccess>(
+            new(task.Id, task.Name, null, 2, null, userId, columnId, null, NextRequestId())));
 
     private static TaskSuccess Success(Response<TaskSuccess, ITaskFailed> response)
     {
@@ -388,6 +443,14 @@ public sealed class TaskConsumerTests : IAsyncLifetime
             .GetResponse<TaskSuccess, TFailure>(request, timeout: RequestTimeout.After(s: 10));
         Assert.True(result.Is(out Response<TFailure>? rejected));
         return rejected.Message;
+    }
+
+    private async Task AssertReplaysFailure<TRequest, TFailure>(TRequest request)
+        where TRequest : class where TFailure : class, ITaskFailed
+    {
+        var first = await Reject<TRequest, TFailure>(request);
+        var replay = await Reject<TRequest, TFailure>(request);
+        Assert.Equal(first, replay);
     }
 
     private async Task<int[]> Assignees(int taskId)
