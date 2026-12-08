@@ -13,6 +13,144 @@ Auth__SigningKey; для Compose — KABAN_AUTH_SIGNING_KEY. Auth/Users, Boards 
 .NET-проектами: `Api`, `Worker`, `Realtime`. Есть также `Tests` — он не микросервис. Фронтенд физически отделён от
 бэкенда в `frontend/`, весь проект — монорепозиторий.
 
+# Индексы PostgreSQL и топология RabbitMQ
+
+## PostgreSQL: дополнительные индексы
+
+### Обычные индексы
+
+| Таблица | Колонки | Индекс | Назначение |
+|---|---|---|---|
+| `board_columns` | `board_id` | `ix_board_columns_board_id` | Поиск колонок доски |
+| `board_tags` | `board_id` | `ix_board_tags_board_id` | Поиск тегов доски |
+| `board_tags` | `tag_id` | `ix_board_tags_tag_id` | Поиск досок, связанных с тегом |
+| `boards` | `project_id` | `ix_boards_project_id` | Поиск досок проекта |
+| `roles` | `team_id` | `ix_roles_team_id` | Поиск ролей команды |
+| `task_tags` | `task_id` | `ix_task_tags_task_id` | Поиск тегов задачи |
+| `tasks` | `board_column_id` | `ix_tasks_board_column_id` | Поиск задач колонки |
+| `team_projects` | `project_id` | `ix_team_projects_project_id` | Поиск команд, связанных с проектом |
+| `team_projects` | `team_id` | `ix_team_projects_team_id` | Поиск проектов команды |
+| `user_tasks` | `task_id` | `ix_user_tasks_task_id` | Поиск пользователей, назначенных на задачу |
+| `user_tasks` | `user_id` | `ix_user_tasks_user_id` | Поиск задач пользователя |
+| `user_teams` | `role_id` | `ix_user_teams_role_id` | Поиск участников по назначенной роли |
+| `user_teams` | `team_id` | `ix_user_teams_team_id` | Поиск участников команды |
+| `user_teams` | `user_id` | `ix_user_teams_user_id` | Поиск команд пользователя |
+
+### Уникальные индексы
+
+| Таблица | Колонки | Индекс | Назначение |
+|---|---|---|---|
+| `board_columns` | `board_id`, `board_order` | `ix_board_columns_board_id_board_order` | Уникальный порядок колонок внутри доски |
+| `roles` | `team_id`, `role_name` | `ix_roles_team_id_role_name` | Уникальное имя роли внутри команды |
+| `task_tags` | `task_id`, `tag` | `ix_task_tags_task_id_tag` | Запрет повторного назначения одного тега задаче |
+| `tasks` | `board_column_id`, `task_rank` | `ix_tasks_board_column_id_task_rank` | Уникальная позиция задачи внутри колонки |
+| `users` | `email` | `ix_users_email` | Уникальный email пользователя и быстрый поиск по нему |
+
+
+## RabbitMQ: топология и взаимодействие сервисов
+
+API, Worker и Realtime используют общий RabbitMQ через MassTransit. Взаимодействие строится на двух сценариях:
+
+- **Request/Response** — API и Realtime отправляют запросы Worker и ожидают ответ.
+- **Publish/Subscribe** — Worker публикует событие `BoardChanged`, которое обрабатывает Realtime.
+
+### Схема маршрутизации
+
+```mermaid
+flowchart LR
+    Client["Frontend / клиент"]
+
+    subgraph API["API"]
+        Http["HTTP API"]
+    end
+
+    subgraph MQ["RabbitMQ"]
+        RequestExchange["Request exchanges"]
+        WorkerQueue["Очереди Worker"]
+        ReplyEndpoint["Reply endpoint MassTransit"]
+
+        MessageExchange["Contracts.Features.Boards:BoardChanged"]
+        EventExchange["BoardChanged exchange"]
+        RealtimeQueue["BoardChanged queue"]
+    end
+
+    subgraph Worker["Worker"]
+        Consumers["Request consumers"]
+    end
+
+    subgraph DB["PostgreSQL"]
+        DbContext["KabanDatabaseContext"]
+    end
+
+    subgraph Realtime["Realtime"]
+        Hub["BoardHub"]
+        BoardConsumer["BoardChangedConsumer"]
+    end
+
+    SignalRClients["Клиенты SignalR"]
+
+    Client -->|HTTP-запрос| Http
+    Http -->|HTTP-ответ| Client
+
+    Http -->|Request| RequestExchange
+    Hub -->|CheckBoardAccessRequest| RequestExchange
+    RequestExchange -->|Маршрутизация| WorkerQueue
+    WorkerQueue -->|Доставка сообщения| Consumers
+
+    Consumers -->|Чтение и запись| DbContext
+    DbContext -->|Результат операции с БД| Consumers
+
+    Consumers -->|RespondAsync| ReplyEndpoint
+    ReplyEndpoint -->|Response| Http
+    ReplyEndpoint -->|CheckBoardAccessResult| Hub
+
+    Consumers -->|Publish BoardChanged| MessageExchange
+    MessageExchange -->|Binding| EventExchange
+    EventExchange -->|Binding| RealtimeQueue
+    RealtimeQueue -->|Доставка события| BoardConsumer
+
+    BoardConsumer -->|Уведомление об изменении доски| Hub
+    Hub -->|Отправка уведомления SignalR| SignalRClients
+    SignalRClients -->|Вызов JoinBoard| Hub
+```
+
+### Основные сценарии взаимодействия
+
+- **API → RabbitMQ → Worker:** API отправляет запросы через `IRequestClient<T>`. Worker обрабатывает их, обращается к PostgreSQL и возвращает результат через `RespondAsync<T>`.
+- **Realtime → RabbitMQ → Worker:** при вызове `JoinBoard` Realtime отправляет `CheckBoardAccessRequest`. Worker проверяет доступ и возвращает результат проверки.
+- **Worker → RabbitMQ → Realtime:** после создания или перемещения задачи Worker публикует `BoardChanged`. Realtime принимает событие через `BoardChangedConsumer` и отправляет уведомление клиентам SignalR-группы доски.
+- **SignalR Clients ↔ BoardHub:** клиент вызывает `JoinBoard`, а Hub отправляет уведомления подключённым клиентам.
+- **Worker ↔ PostgreSQL:** Worker читает и сохраняет данные через `KabanDatabaseContext`.
+
+### Параметры топологии RabbitMQ
+
+По результатам проверки локального RabbitMQ Management UI:
+
+| Параметр | Фактическое значение |
+|---|---|
+| Application exchange type | `fanout` |
+| Exchange durable | `true` |
+| Queue type | `classic` |
+| Queue durable | `true` |
+| TTL | Не настроено в конфигурации |
+| Dead Letter Exchange (DLX) | Не настроено в конфигурации |
+
+Exchanges типа fanout доставляют сообщения всем связанным с ними получателям. Routing key при такой маршрутизации не учитывается.
+
+### Автоматическое создание топологии
+
+Для взаимодействия сервисов используется автоматическая настройка топологии MassTransit.
+
+API, Worker и Realtime подключаются к общему экземпляру RabbitMQ через UsingRabbitMq.
+
+- Worker регистрирует consumers своей сборки через AddConsumers(typeof(Program).Assembly) и вызывает ConfigureEndpoints(context).
+
+- Realtime регистрирует BoardChangedConsumer и вызывает ConfigureEndpoints(context).
+
+- API использует IRequestClient<T> для отправки запросов и получения ответов, но не регистрирует собственные consumers.
+
+Вызов ConfigureEndpoints(context) позволяет MassTransit автоматически создавать receive endpoints и связанные с ними очереди и bindings на основании зарегистрированных consumers.
+
 ## Главное — где лежит код
 
 ### Трассировка

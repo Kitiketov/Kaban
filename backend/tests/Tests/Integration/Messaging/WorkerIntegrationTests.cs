@@ -31,6 +31,9 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
+[Trait("Category", "Integration")]
+[Trait("TestId", "INT-LEGACY-MSG")]
+[Collection("RabbitMQ host")]
 public sealed class WorkerIntegrationTests
 {
     [PostgresFact]

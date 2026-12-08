@@ -20,6 +20,8 @@ using Xunit;
 
 namespace Kaban.Tests;
 
+[Trait("Category", "Integration")]
+[Trait("TestId", "INT-LEGACY-AUTH")]
 public sealed class AuthEndpointTests : IDisposable
 {
     private readonly AuthApiFactory factory;

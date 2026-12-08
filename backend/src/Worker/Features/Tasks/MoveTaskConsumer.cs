@@ -74,7 +74,7 @@ public sealed class MoveTaskConsumer(
         {
             await operationTracker.RejectAsync(claim, task.Id, rankError, ct);
             await tx.CommitAsync(ct);
-            await context.RespondAsync(rankError);
+            await context.RespondAsync(rankError, rankError.GetType());
             return;
         }
 
@@ -85,6 +85,7 @@ public sealed class MoveTaskConsumer(
 
         var assignedUserId = await dbContext.UserTasks
             .Where(ut => ut.TaskId == task.Id)
+            .OrderBy(ut => ut.UserId)
             .Select(ut => (int?)ut.UserId)
             .FirstOrDefaultAsync(ct);
 
