@@ -1,0 +1,29 @@
+# Изолированная инфраструктура только для интеграционных тестов.
+# Не подключается к volumes и портам основного docker-compose.yml.
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: kaban
+      POSTGRES_PASSWORD: kaban_test_only_password
+    ports:
+      - "127.0.0.1:55433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaban -d postgres"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  rabbitmq-test:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: kaban
+      RABBITMQ_DEFAULT_PASS: kaban_test_only_password
+    ports:
+      - "127.0.0.1:5673:5672"
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
