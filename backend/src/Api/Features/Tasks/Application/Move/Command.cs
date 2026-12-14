@@ -7,4 +7,5 @@ public sealed record MoveTaskCommand(
     int TaskId,
     int ColumnId,
     int? PrevTaskId,
-    int? NextTaskId) : IRequest<TaskDto>;
+    int? NextTaskId,
+    int RequestId) : IRequest<TaskDto>;

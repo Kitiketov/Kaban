@@ -12,9 +12,32 @@ public sealed class CreateTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
+    TaskOperationTracker operationTracker,
     ILogger<CreateTaskConsumer> logger) : IConsumer<CreateTaskRequest>
 {
     public async Task Consume(ConsumeContext<CreateTaskRequest> context)
+    {
+        var claim = await operationTracker.AcquireAsync<TaskSuccess>(context.Message.RequestId, context.CancellationToken);
+        if (await context.RespondIfReplayedAsync(claim))
+            return;
+
+        try
+        {
+            await ProcessAsync(context, claim);
+        }
+        catch (Exception exception)
+        {
+            await operationTracker.MarkFailureAsync(
+                claim,
+                TaskOperationTracker.ShouldDeadLetter(exception, context.GetRetryAttempt()),
+                context.CancellationToken);
+            throw;
+        }
+    }
+
+    private async Task ProcessAsync(
+        ConsumeContext<CreateTaskRequest> context,
+        TaskOperationClaim<TaskSuccess> claim)
     {
         var ct = context.CancellationToken;
         var request = context.Message;
@@ -29,7 +52,9 @@ public sealed class CreateTaskConsumer(
                 "Task creation rejected: column {ColumnId} does not belong to board {BoardId}",
                 request.ColumnId,
                 request.KanbanId);
-            await context.RespondAsync(new TaskColumnNotFound(request.KanbanId, request.ColumnId));
+            var failure = new TaskColumnNotFound(request.KanbanId, request.ColumnId);
+            await operationTracker.RejectAsync(claim, null, failure, ct);
+            await context.RespondAsync(failure);
             return;
         }
 
@@ -42,7 +67,9 @@ public sealed class CreateTaskConsumer(
                     "Task creation rejected: user {UserId} has no access to board {BoardId}",
                     request.UserId.Value,
                     request.KanbanId);
-                await context.RespondAsync(new TaskUserNotFound(request.UserId.Value));
+                var failure = new TaskUserNotFound(request.UserId.Value);
+                await operationTracker.RejectAsync(claim, null, failure, ct);
+                await context.RespondAsync(failure);
                 return;
             }
         }
@@ -76,11 +103,13 @@ public sealed class CreateTaskConsumer(
         }
 
         await dbContext.SaveChangesAsync(ct);
+        var success = task.ToTaskSuccess(request.UserId);
+        await operationTracker.SucceedAsync(claim, task.Id, success, ct);
         await tx.CommitAsync(ct);
 
         logger.LogInformation("Created task {TaskId} in column {ColumnId}", task.Id, task.BoardColumnId);
 
-        await context.RespondAsync(task.ToTaskSuccess(request.UserId));
+        await context.RespondAsync(success);
         await context.Publish(new BoardChanged(request.KanbanId), ct);
     }
 }

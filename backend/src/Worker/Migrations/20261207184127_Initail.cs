@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Kaban.Worker.Migrations
 {
     /// <inheritdoc />
-    public partial class Initial : Migration
+    public partial class Initail : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -240,6 +240,32 @@ namespace Kaban.Worker.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "worker_operations",
+                columns: table => new
+                {
+                    operation_id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    request_id = table.Column<int>(type: "integer", nullable: false),
+                    task_id = table.Column<int>(type: "integer", nullable: true),
+                    status = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false, defaultValue: "Processing"),
+                    attempts = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    last_updated = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "now()"),
+                    lease_token = table.Column<Guid>(type: "uuid", nullable: true),
+                    lease_until = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    response = table.Column<string>(type: "jsonb", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_worker_operations", x => x.operation_id);
+                    table.ForeignKey(
+                        name: "fk_worker_operations_tasks_task_id",
+                        column: x => x.task_id,
+                        principalTable: "tasks",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "board_tags",
                 columns: table => new
                 {
@@ -362,6 +388,17 @@ namespace Kaban.Worker.Migrations
                 table: "users",
                 column: "email",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_worker_operations_request_id",
+                table: "worker_operations",
+                column: "request_id",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_worker_operations_task_id",
+                table: "worker_operations",
+                column: "task_id");
         }
 
         /// <inheritdoc />
@@ -378,6 +415,9 @@ namespace Kaban.Worker.Migrations
 
             migrationBuilder.DropTable(
                 name: "user_teams");
+
+            migrationBuilder.DropTable(
+                name: "worker_operations");
 
             migrationBuilder.DropTable(
                 name: "task_tags");

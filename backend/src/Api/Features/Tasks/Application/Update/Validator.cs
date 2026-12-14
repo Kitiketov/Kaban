@@ -10,6 +10,9 @@ public sealed class UpdateTaskCommandValidator : AbstractValidator<UpdateTaskCom
         RuleFor(x => x.TaskId)
             .GreaterThan(0).WithMessage("Идентификатор задачи должен быть больше нуля.");
 
+        RuleFor(x => x.RequestId)
+            .GreaterThan(0).WithMessage("Idempotency-Key должен быть больше нуля.");
+
         this.ApplyTaskPayloadRules();
     }
 }

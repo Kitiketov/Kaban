@@ -13,9 +13,32 @@ public sealed class UpdateTaskConsumer(
     KabanDatabaseContext dbContext,
     BoardAccess boardAccess,
     TaskRankService rankService,
+    TaskOperationTracker operationTracker,
     ILogger<UpdateTaskConsumer> logger) : IConsumer<UpdateTaskRequest>
 {
     public async Task Consume(ConsumeContext<UpdateTaskRequest> context)
+    {
+        var claim = await operationTracker.AcquireAsync<TaskSuccess>(context.Message.RequestId, context.CancellationToken);
+        if (await context.RespondIfReplayedAsync(claim))
+            return;
+
+        try
+        {
+            await ProcessAsync(context, claim);
+        }
+        catch (Exception exception)
+        {
+            await operationTracker.MarkFailureAsync(
+                claim,
+                TaskOperationTracker.ShouldDeadLetter(exception, context.GetRetryAttempt()),
+                context.CancellationToken);
+            throw;
+        }
+    }
+
+    private async Task ProcessAsync(
+        ConsumeContext<UpdateTaskRequest> context,
+        TaskOperationClaim<TaskSuccess> claim)
     {
         var ct = context.CancellationToken;
         var request = context.Message;
@@ -25,7 +48,9 @@ public sealed class UpdateTaskConsumer(
         var task = await dbContext.Tasks.FindAsync([request.TaskId], ct);
         if (task is null)
         {
-            await context.RespondAsync(new TaskNotFound(request.TaskId));
+            var failure = new TaskNotFound(request.TaskId);
+            await operationTracker.RejectAsync(claim, null, failure, ct);
+            await context.RespondAsync(failure);
             return;
         }
 
@@ -34,7 +59,9 @@ public sealed class UpdateTaskConsumer(
 
         if (boardId is null)
         {
-            await context.RespondAsync(new TaskColumnNotFound(0, request.ColumnId));
+            var failure = new TaskColumnNotFound(0, request.ColumnId);
+            await operationTracker.RejectAsync(claim, task.Id, failure, ct);
+            await context.RespondAsync(failure);
             return;
         }
 
@@ -43,7 +70,9 @@ public sealed class UpdateTaskConsumer(
             var userHasAccess = await boardAccess.HasUserAccessAsync(request.UserId.Value, boardId!.Value, ct);
             if (!userHasAccess)
             {
-                await context.RespondAsync(new TaskUserNotFound(request.UserId.Value));
+                var failure = new TaskUserNotFound(request.UserId.Value);
+                await operationTracker.RejectAsync(claim, task.Id, failure, ct);
+                await context.RespondAsync(failure);
                 return;
             }
         }
@@ -91,11 +120,13 @@ public sealed class UpdateTaskConsumer(
         );
 
         await dbContext.SaveChangesAsync(ct);
+        var success = task.ToTaskSuccess(request.UserId);
+        await operationTracker.SucceedAsync(claim, task.Id, success, ct);
         await tx.CommitAsync(ct);
 
         logger.LogInformation("Updated task '{TaskId}'", task.Id);
 
-        await context.RespondAsync(task.ToTaskSuccess(request.UserId));
+        await context.RespondAsync(success);
         await context.Publish(new BoardChanged(boardId.Value), ct);
     }
 }

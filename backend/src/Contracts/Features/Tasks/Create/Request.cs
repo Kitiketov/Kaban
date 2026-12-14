@@ -8,4 +8,5 @@ public sealed record CreateTaskRequest(
     int KanbanId,
     int? UserId,
     int ColumnId,
-    int[]? TagIds);
+    int[]? TagIds,
+    int RequestId);

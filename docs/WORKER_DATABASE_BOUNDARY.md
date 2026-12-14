@@ -26,10 +26,10 @@
 2. `AbstractValidator<TCommand>` **зарегистрирован в DI**, `ValidationBehavior` отвергает неверные поля до обращения к
    RabbitMQ. API не использует SQL, даже для `MustAsync`.
 3. API MediatR handler вызывает `IRequestClient<TRequest>.GetResponse<TSuccess, TFailure>(request, ct)` с
-   конфигурируемым конечным timeout. В contract передаёт `OperationId`/idempotency key для записи, проверенного actor
-   identity и нужные поля, **без секретов**.
-4. Worker consumer выполняет DB-валидацию и операцию через Worker-owned EF Core, фиксацию и дедупликацию. Если
-   OperationId уже встречался, возвращает сохранённый ответ без второй записи.
+   конфигурируемым конечным timeout. Для Task-мутаций передаёт стабильный целочисленный `RequestId` из HTTP
+   `Idempotency-Key`; внутренний `operation_id` таблицы Worker — отдельный автоинкрементный PK.
+4. Worker consumer выполняет DB-валидацию и операцию через Worker-owned EF Core. `request_id` в
+   `worker_operations` уникален: повтор с тем же RequestId возвращает сохранённый ответ без второй записи.
 5. **После commit** Worker вызывает `ConsumeContext.RespondAsync<TSuccess>(...)` для ожидающего API. API возвращает
    данные Worker в HTTP-ответе. Документация не задаёт фиксированный успешный HTTP status; важно именно дождаться
    результата.
@@ -38,7 +38,7 @@
 7. Если Worker также должен уведомить Realtime, публикует **дополнительное** `...Completed` событие после фиксации;
    outbox по необходимости. Это не замена response.
 8. Если истёк timeout, API возвращает согласованную ошибку ожидания, а Worker может ещё работать. Повтор клиента — **тот
-   же** OperationId, а не новая незащищённая запись.
+   же** `Idempotency-Key`/RequestId.
 
 В стандартной схеме `CreateTask` API ждёт итоговый ответ от Worker. Не заменяй ожидание выдачей JobId/подтверждения
 очереди; другая модель возможна только при отдельном изменении требований.

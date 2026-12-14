@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Kaban.Api.Features.Tasks.Application.Create;
 using Kaban.Api.Features.Tasks.Application.Delete;
 using Kaban.Api.Features.Tasks.Application.DTO;
@@ -40,6 +41,7 @@ public sealed class TasksController(IMediator mediator) : ControllerBase
     [ProducesResponseType(typeof(TaskDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<TaskDto>> Create(
         int kanbanId,
+        [FromHeader(Name = "Idempotency-Key"), Range(1, int.MaxValue)] int requestId,
         [FromBody] CreateTaskRequest request,
         CancellationToken ct)
     {
@@ -52,7 +54,8 @@ public sealed class TasksController(IMediator mediator) : ControllerBase
                 kanbanId,
                 request.UserId,
                 request.ColumnId,
-                request.TagIds), ct);
+                request.TagIds,
+                requestId), ct);
 
         return StatusCode(StatusCodes.Status201Created, result);
     }
@@ -60,6 +63,7 @@ public sealed class TasksController(IMediator mediator) : ControllerBase
     [HttpPut("tasks/{taskId:int}")]
     public async Task<ActionResult<TaskDto>> Update(
         int taskId,
+        [FromHeader(Name = "Idempotency-Key"), Range(1, int.MaxValue)] int requestId,
         [FromBody] UpdateTaskRequest request,
         CancellationToken ct)
     {
@@ -72,12 +76,14 @@ public sealed class TasksController(IMediator mediator) : ControllerBase
                 request.Deadline,
                 request.UserId,
                 request.ColumnId,
-                request.TagIds), ct);
+                request.TagIds,
+                requestId), ct);
     }
 
     [HttpPatch("tasks/{taskId:int}")]
     public async Task<ActionResult<TaskDto>> Move(
         int taskId,
+        [FromHeader(Name = "Idempotency-Key"), Range(1, int.MaxValue)] int requestId,
         [FromBody] MoveTaskRequest request,
         CancellationToken ct)
     {
@@ -86,13 +92,17 @@ public sealed class TasksController(IMediator mediator) : ControllerBase
                 taskId,
                 request.ColumnId,
                 request.PrevTaskId,
-                request.NextTaskId), ct);
+                request.NextTaskId,
+                requestId), ct);
     }
 
     [HttpDelete("tasks/{taskId:int}")]
-    public async Task<ActionResult> Delete(int taskId, CancellationToken ct)
+    public async Task<ActionResult> Delete(
+        int taskId,
+        [FromHeader(Name = "Idempotency-Key"), Range(1, int.MaxValue)] int requestId,
+        CancellationToken ct)
     {
-        await mediator.Send(new DeleteTaskCommand(taskId), ct);
+        await mediator.Send(new DeleteTaskCommand(taskId, requestId), ct);
         return Ok();
     }
 }

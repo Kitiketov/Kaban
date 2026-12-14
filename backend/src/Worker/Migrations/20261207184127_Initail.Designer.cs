@@ -3,6 +3,7 @@ using System;
 using Kaban.Worker.Infrastructure.Database;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -11,9 +12,11 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Kaban.Worker.Migrations
 {
     [DbContext(typeof(KabanDatabaseContext))]
-    partial class KabanDatabaseContextModelSnapshot : ModelSnapshot
+    [Migration("20261207184127_Initail")]
+    partial class Initail
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
+        /// <inheritdoc />
+        protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
@@ -22,7 +25,7 @@ namespace Kaban.Worker.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.BoardColumns", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.BoardColumns", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -58,7 +61,7 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("board_columns", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.BoardTags", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.BoardTags", b =>
                 {
                     b.Property<int>("TagId")
                         .HasColumnType("integer")
@@ -80,7 +83,7 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("board_tags", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Boards", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.Boards", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -108,7 +111,7 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("boards", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Projects", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Projects.Domain.Projects", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -129,39 +132,29 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("projects", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Roles", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Projects.Domain.TeamProjects", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int>("ProjectId")
                         .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("RoleName")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("role_name");
+                        .HasColumnName("project_id");
 
                     b.Property<int>("TeamId")
                         .HasColumnType("integer")
                         .HasColumnName("team_id");
 
-                    b.HasKey("Id")
-                        .HasName("pk_roles");
+                    b.HasKey("ProjectId", "TeamId")
+                        .HasName("pk_team_projects");
+
+                    b.HasIndex("ProjectId")
+                        .HasDatabaseName("ix_team_projects_project_id");
 
                     b.HasIndex("TeamId")
-                        .HasDatabaseName("ix_roles_team_id");
+                        .HasDatabaseName("ix_team_projects_team_id");
 
-                    b.HasIndex("TeamId", "RoleName")
-                        .IsUnique()
-                        .HasDatabaseName("ix_roles_team_id_role_name");
-
-                    b.ToTable("roles", (string)null);
+                    b.ToTable("team_projects", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.TaskTags", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.TaskTags", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -193,7 +186,7 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("task_tags", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Tasks", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.Tasks", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -257,50 +250,7 @@ namespace Kaban.Worker.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.TeamProjects", b =>
-                {
-                    b.Property<int>("ProjectId")
-                        .HasColumnType("integer")
-                        .HasColumnName("project_id");
-
-                    b.Property<int>("TeamId")
-                        .HasColumnType("integer")
-                        .HasColumnName("team_id");
-
-                    b.HasKey("ProjectId", "TeamId")
-                        .HasName("pk_team_projects");
-
-                    b.HasIndex("ProjectId")
-                        .HasDatabaseName("ix_team_projects_project_id");
-
-                    b.HasIndex("TeamId")
-                        .HasDatabaseName("ix_team_projects_team_id");
-
-                    b.ToTable("team_projects", (string)null);
-                });
-
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Teams", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("TeamName")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)")
-                        .HasColumnName("team_name");
-
-                    b.HasKey("Id")
-                        .HasName("pk_teams");
-
-                    b.ToTable("teams", (string)null);
-                });
-
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.UserTasks", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.UserTasks", b =>
                 {
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
@@ -322,7 +272,122 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("user_tasks", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.UserTeams", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.WorkerOperation", b =>
+                {
+                    b.Property<int>("OperationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("operation_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("OperationId"));
+
+                    b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("LastUpdated")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_updated")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_token");
+
+                    b.Property<DateTime?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<int>("RequestId")
+                        .HasColumnType("integer")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("Response")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("response");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("Processing")
+                        .HasColumnName("status");
+
+                    b.Property<int?>("TaskId")
+                        .HasColumnType("integer")
+                        .HasColumnName("task_id");
+
+                    b.HasKey("OperationId")
+                        .HasName("pk_worker_operations");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_worker_operations_request_id");
+
+                    b.HasIndex("TaskId")
+                        .HasDatabaseName("ix_worker_operations_task_id");
+
+                    b.ToTable("worker_operations", (string)null);
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Teams.Domain.Roles", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("role_name");
+
+                    b.Property<int>("TeamId")
+                        .HasColumnType("integer")
+                        .HasColumnName("team_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_roles");
+
+                    b.HasIndex("TeamId")
+                        .HasDatabaseName("ix_roles_team_id");
+
+                    b.HasIndex("TeamId", "RoleName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_roles_team_id_role_name");
+
+                    b.ToTable("roles", (string)null);
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Teams.Domain.Teams", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("TeamName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("team_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_teams");
+
+                    b.ToTable("teams", (string)null);
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Teams.Domain.UserTeams", b =>
                 {
                     b.Property<int>("UserId")
                         .HasColumnType("integer")
@@ -351,7 +416,7 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("user_teams", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Users", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Users.Domain.Users", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -388,9 +453,9 @@ namespace Kaban.Worker.Migrations
                     b.ToTable("users", (string)null);
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.BoardColumns", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.BoardColumns", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Boards", "Board")
+                    b.HasOne("Kaban.Worker.Features.Boards.Domain.Boards", "Board")
                         .WithMany()
                         .HasForeignKey("BoardId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -400,16 +465,16 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("Board");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.BoardTags", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.BoardTags", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Boards", "Board")
+                    b.HasOne("Kaban.Worker.Features.Boards.Domain.Boards", "Board")
                         .WithMany()
                         .HasForeignKey("BoardId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_board_tags_boards_board_id");
 
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.TaskTags", "Tag")
+                    b.HasOne("Kaban.Worker.Features.Tasks.Domain.TaskTags", "Tag")
                         .WithMany()
                         .HasForeignKey("TagId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -421,9 +486,9 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("Tag");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Boards", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.Boards", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Projects", "Project")
+                    b.HasOne("Kaban.Worker.Features.Projects.Domain.Projects", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -433,52 +498,16 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("Project");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Roles", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Projects.Domain.TeamProjects", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Teams", "Team")
-                        .WithMany()
-                        .HasForeignKey("TeamId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_roles_teams_team_id");
-
-                    b.Navigation("Team");
-                });
-
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.TaskTags", b =>
-                {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Tasks", "Task")
-                        .WithMany()
-                        .HasForeignKey("TaskId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_task_tags_tasks_task_id");
-
-                    b.Navigation("Task");
-                });
-
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.Tasks", b =>
-                {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.BoardColumns", "BoardColumn")
-                        .WithMany("Tasks")
-                        .HasForeignKey("BoardColumnId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_tasks_board_columns_board_column_id");
-
-                    b.Navigation("BoardColumn");
-                });
-
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.TeamProjects", b =>
-                {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Projects", "Project")
+                    b.HasOne("Kaban.Worker.Features.Projects.Domain.Projects", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_team_projects_projects_project_id");
 
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Teams", "Team")
+                    b.HasOne("Kaban.Worker.Features.Teams.Domain.Teams", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -490,16 +519,40 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("Team");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.UserTasks", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.TaskTags", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Tasks", "Task")
+                    b.HasOne("Kaban.Worker.Features.Tasks.Domain.Tasks", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_task_tags_tasks_task_id");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.Tasks", b =>
+                {
+                    b.HasOne("Kaban.Worker.Features.Boards.Domain.BoardColumns", "BoardColumn")
+                        .WithMany("Tasks")
+                        .HasForeignKey("BoardColumnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tasks_board_columns_board_column_id");
+
+                    b.Navigation("BoardColumn");
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.UserTasks", b =>
+                {
+                    b.HasOne("Kaban.Worker.Features.Tasks.Domain.Tasks", "Task")
                         .WithMany()
                         .HasForeignKey("TaskId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_tasks_tasks_task_id");
 
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Users", "User")
+                    b.HasOne("Kaban.Worker.Features.Users.Domain.Users", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -511,23 +564,46 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.UserTeams", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Tasks.Domain.WorkerOperation", b =>
                 {
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Roles", "Role")
+                    b.HasOne("Kaban.Worker.Features.Tasks.Domain.Tasks", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_worker_operations_tasks_task_id");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Teams.Domain.Roles", b =>
+                {
+                    b.HasOne("Kaban.Worker.Features.Teams.Domain.Teams", "Team")
+                        .WithMany()
+                        .HasForeignKey("TeamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_roles_teams_team_id");
+
+                    b.Navigation("Team");
+                });
+
+            modelBuilder.Entity("Kaban.Worker.Features.Teams.Domain.UserTeams", b =>
+                {
+                    b.HasOne("Kaban.Worker.Features.Teams.Domain.Roles", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_teams_roles_role_id");
 
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Teams", "Team")
+                    b.HasOne("Kaban.Worker.Features.Teams.Domain.Teams", "Team")
                         .WithMany()
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_user_teams_teams_team_id");
 
-                    b.HasOne("Kaban.Worker.Infrastructure.Database.Domain.Users", "User")
+                    b.HasOne("Kaban.Worker.Features.Users.Domain.Users", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -541,7 +617,7 @@ namespace Kaban.Worker.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Kaban.Worker.Infrastructure.Database.Domain.BoardColumns", b =>
+            modelBuilder.Entity("Kaban.Worker.Features.Boards.Domain.BoardColumns", b =>
                 {
                     b.Navigation("Tasks");
                 });

@@ -4,4 +4,5 @@ public sealed record MoveTaskRequest(
     int TaskId,
     int ColumnId,
     int? PrevTaskId,
-    int? NextTaskId);
+    int? NextTaskId,
+    int RequestId);
